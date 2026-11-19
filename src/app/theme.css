@@ -649,6 +649,48 @@ h2 {
   -webkit-mask-image: url('./assets/sinkode-wordmark.png');
   mask-image: url('./assets/sinkode-wordmark.png');
 }
+/* 顶栏玩家搜索框：宽度基准写死 80%，品牌与动作区占位后自动收缩，窄屏整块隐藏。
+   输入框属“浮层轮廓”一类：静止是结构线，:focus 转强调色；焦点环只在键盘聚焦时出现。 */
+.header-search {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  width: 80%;
+  min-width: 0;
+  margin: 0 var(--space-5);
+}
+.header-search > svg {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--color-muted);
+  pointer-events: none;
+}
+.header-search input {
+  width: 100%;
+  min-height: var(--control-md);
+  padding: 0 var(--space-3) 0 calc(var(--space-3) + var(--space-6) + var(--space-1));
+  border: 1px solid var(--line-structure);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  background: var(--surface-inset);
+  font: inherit;
+  font-size: var(--text-sm);
+  transition: border-color var(--dur-1) ease;
+}
+.header-search input::placeholder {
+  color: var(--color-muted);
+}
+.header-search input:focus {
+  border-color: var(--color-accent);
+  outline: none;
+}
+/* 文本输入框在浏览器里始终匹配 :focus-visible，鼠标点击也会显示焦点环；
+   指针按下的聚焦改用组件状态标记，只有键盘聚焦才补 2px 焦点环。 */
+.header-search input:focus:not(.is-pointer-focus) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
 .app-header-actions {
   display: flex;
   flex-shrink: 0;
@@ -2892,6 +2934,9 @@ h2 {
   }
   .app-header-brand {
     max-width: 100%;
+  }
+  .header-search {
+    display: none;
   }
   .app-header-actions {
     margin-left: auto;

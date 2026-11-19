@@ -24,6 +24,7 @@ import {
   Quote,
   Redo2,
   ScanLine,
+  Search,
   SquarePlay,
   Strikethrough,
   Underline,
@@ -75,6 +76,9 @@ const workspaceElement = ref<HTMLElement | null>(null)
 const headerElement = ref<HTMLElement | null>(null)
 const expandedHeaderHeight = ref(56)
 const headerOpen = ref(true)
+// 文本输入框在浏览器里始终匹配 :focus-visible（鼠标点击也算），
+// 因此用指针按下来区分聚焦方式：鼠标点击只换描边色，键盘聚焦才加焦点环。
+const playerSearchPointerFocus = ref(false)
 const themeDialogOpen = ref(false)
 const themeButtonElement = ref<HTMLButtonElement | null>(null)
 const themePopoverElement = ref<HTMLElement | null>(null)
@@ -965,6 +969,21 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
               <span class="brand-symbol" aria-hidden="true"></span>
               <span class="brand-wordmark" aria-hidden="true"></span>
             </a>
+          </div>
+          <div class="header-search" role="search" aria-label="玩家搜索">
+            <Search :size="16" :stroke-width="2" aria-hidden="true" />
+            <input
+              type="search"
+              name="player-search"
+              placeholder="搜索玩家 ID 或用户名"
+              aria-label="搜索玩家 ID、用户名或主页链接"
+              maxlength="100"
+              autocomplete="off"
+              spellcheck="false"
+              :class="{ 'is-pointer-focus': playerSearchPointerFocus }"
+              @pointerdown="playerSearchPointerFocus = true"
+              @blur="playerSearchPointerFocus = false"
+            />
           </div>
           <nav class="app-header-actions" aria-label="工作台入口">
             <span class="app-header-actions-divider" aria-hidden="true"></span>
