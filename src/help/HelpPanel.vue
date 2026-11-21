@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Check, ChevronRight, CircleAlert, Copy, Search, X } from '@lucide/vue'
 import { helpCategories, helpEntries, type HelpCategory } from './helpContent'
 import HelpExample from './HelpExample.vue'
@@ -9,11 +9,14 @@ const emit = defineEmits<{ close: [] }>()
 
 const panelElement = ref<HTMLElement | null>(null)
 const searchElement = ref<HTMLInputElement | null>(null)
+const filtersElement = ref<HTMLElement | null>(null)
+const categoryThumb = ref({ left: 0, width: 0, ready: false })
 const searchTerm = ref('')
 const activeCategory = ref<HelpCategory>('全部')
 const activeTag = ref<string | null>(null)
 const copyFeedback = ref<'success' | 'failure' | null>(null)
 let copyTimer: ReturnType<typeof setTimeout> | undefined
+let filtersResizeObserver: ResizeObserver | undefined
 
 const filteredEntries = computed(() => {
   const query = searchTerm.value.trim().toLocaleLowerCase()
@@ -55,12 +58,18 @@ function parameterSummary(entry: (typeof helpEntries)[number]) {
 watch(
   () => props.open,
   (open) => {
-    if (!open) return
+    if (!open) {
+      disconnectFiltersObserver()
+      return
+    }
     searchTerm.value = ''
     activeCategory.value = '全部'
     activeTag.value = null
     resetCopyFeedback()
-    void nextTick(() => searchElement.value?.focus())
+    void nextTick(() => {
+      observeCategoryThumb()
+      searchElement.value?.focus()
+    })
   },
 )
 
@@ -70,11 +79,48 @@ watch(filteredEntries, (entries) => {
   }
 })
 
+watch(activeCategory, () => {
+  void nextTick(measureCategoryThumb)
+})
+
 watch(activeTag, resetCopyFeedback)
 
 function resetCopyFeedback() {
   if (copyTimer !== undefined) clearTimeout(copyTimer)
   copyFeedback.value = null
+}
+
+function measureCategoryThumb() {
+  const track = filtersElement.value
+  const active = track?.querySelector<HTMLElement>('.help-panel-filter.is-active')
+  if (!track || !active) return
+
+  const trackRect = track.getBoundingClientRect()
+  const activeRect = active.getBoundingClientRect()
+  categoryThumb.value = {
+    left: activeRect.left - trackRect.left - track.clientLeft + track.scrollLeft,
+    width: activeRect.width,
+    ready: true,
+  }
+}
+
+function observeCategoryThumb() {
+  const track = filtersElement.value
+  if (!track) return
+  measureCategoryThumb()
+  if (typeof ResizeObserver === 'undefined') return
+
+  disconnectFiltersObserver()
+  filtersResizeObserver = new ResizeObserver(measureCategoryThumb)
+  filtersResizeObserver.observe(track)
+  for (const button of track.querySelectorAll<HTMLElement>('.help-panel-filter')) {
+    filtersResizeObserver.observe(button)
+  }
+}
+
+function disconnectFiltersObserver() {
+  filtersResizeObserver?.disconnect()
+  filtersResizeObserver = undefined
 }
 
 function closePanel() {
@@ -119,7 +165,13 @@ async function copyExample() {
   }
 }
 
+onMounted(() => {
+  window.addEventListener('resize', measureCategoryThumb)
+})
+
 onBeforeUnmount(() => {
+  disconnectFiltersObserver()
+  window.removeEventListener('resize', measureCategoryThumb)
   if (copyTimer !== undefined) clearTimeout(copyTimer)
 })
 </script>
@@ -163,7 +215,16 @@ onBeforeUnmount(() => {
             aria-label="搜索帮助内容"
           />
         </label>
-        <div class="help-panel-filters" role="tablist" aria-label="帮助分类">
+        <div ref="filtersElement" class="help-panel-filters" role="tablist" aria-label="帮助分类">
+          <span
+            class="help-panel-filter-thumb"
+            :class="{ 'is-ready': categoryThumb.ready }"
+            :style="{
+              width: `${categoryThumb.width}px`,
+              transform: `translateX(${categoryThumb.left}px)`,
+            }"
+            aria-hidden="true"
+          ></span>
           <button
             v-for="category in helpCategories"
             :key="category"

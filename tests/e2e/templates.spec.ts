@@ -160,19 +160,27 @@ test.describe('模板、保存与复制', () => {
     await page.getByRole('button', { name: '打开帮助' }).click()
     await expect(page.locator('.help-panel')).toBeVisible()
     await expectNeutralHover('.help-panel-close', '帮助面板关闭')
-    // 分类胶囊静止就是中性浮层底的控件，悬停再上一档，全程没有描边。
+    // 分类滑块未选中项是透明底，悬停只把文字转正文色，不出现描边。
     await expectNeutralHover('.help-panel-filter:not(.is-active)', '帮助面板未选中分类')
     await expectNeutralHover('.help-panel-entry', '帮助面板条目')
     // 复制按钮只在该条目展开后的详情里渲染
     await page.locator('.help-panel-entry').first().click()
     await expectNeutralHover('.help-panel-copy button', '帮助面板复制示例')
-    // 选中态靠 --color-selection-background 浮层与 600 字重表达，不描强调色边；
-    // 文字取正文色（强调文字压在 12% 强调浮层上只有 4.27:1，见 theme.md §6）。
+    // 选中态由滑块承托：按钮自身透明，滑块取浮层面，文字升正文色；
+    // 轨道取框架面，与搜索框的内嵌面区分。
     const activeFilter = page.locator('.help-panel-filter.is-active')
     await expect(activeFilter).toHaveCSS('border-top-width', '0px')
     await expect(activeFilter).toHaveCSS('font-weight', '600')
-    await expect(activeFilter).toHaveCSS('background-color', 'rgba(98, 181, 255, 0.07)')
+    await expect(activeFilter).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     await expect(activeFilter).toHaveCSS('color', 'rgb(215, 222, 232)')
+    await expect(page.locator('.help-panel-filter-thumb')).toHaveCSS(
+      'background-color',
+      'rgb(39, 44, 52)',
+    )
+    await expect(page.locator('.help-panel-filters')).toHaveCSS(
+      'background-color',
+      'rgb(24, 27, 32)',
+    )
 
     await expectNeutralHover('.header-action', '顶栏动作入口')
     await expectNeutralHover('.editor-toolbar-button', '编辑器工具栏按钮')
@@ -359,7 +367,7 @@ test.describe('模板、保存与复制', () => {
     expect(menuMetrics.itemRadius).toBe('8px')
     expect(menuMetrics.itemFontSize).toBe('12px')
 
-    // 重命名输入框：32 高、8 圆角；静止描边是结构线，获得焦点才转强调色并加 2px 焦点环
+    // 重命名输入框：32 高、8 圆角；描边保持结构线，获得焦点只加 2px 焦点环
     await menu.getByRole('button', { name: '重命名模板：默认示例' }).click()
     const input = page.getByLabel('模板名称')
     await expect(input).toBeFocused()
@@ -375,7 +383,7 @@ test.describe('模板、保存与复制', () => {
     })
     expect(inputMetrics.height).toBe(32)
     expect(inputMetrics.radius).toBe('8px')
-    expect(inputMetrics.border).toBe('rgb(98, 181, 255)')
+    expect(inputMetrics.border).toBe('rgb(53, 60, 71)')
     expect(inputMetrics.outlineWidth).toBe('2px')
     expect(inputMetrics.outlineColor).toBe('rgb(98, 181, 255)')
     await page.getByRole('button', { name: '取消', exact: true }).click()
