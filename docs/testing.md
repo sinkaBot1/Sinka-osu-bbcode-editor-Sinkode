@@ -18,7 +18,7 @@ npm run test:e2e       # 浏览器端到端流程（Playwright + Chromium）
 | 层次 | 位置 | 运行方式 | 负责什么 |
 | --- | --- | --- | --- |
 | 固定样例（数据） | `tests/fixtures/osu-web/` | 由单元测试与脚本读取 | 锁定 osu-web 行为的「输入 → 期望」证据 |
-| 单元测试 | `tests/unit/*.test.ts` | `npm run test` | 扫描器、诊断、预览兼容管线、URL 策略、清洗、存储、命名、字素簇 |
+| 单元测试 | `tests/unit/*.test.ts` | `npm run test` | 扫描器、诊断、预览兼容管线、URL 策略、清洗、存储、命名、字素簇、国家/地区名称 |
 | 组件测试 | `tests/unit/*.test.ts`（Vue Test Utils） | `npm run test` | 工具栏、状态栏、模板界面、预览交互、帮助面板 |
 | 行锚点测试 | `tests/unit/indicator-anchors.test.ts` | `npm run test` | 编译期锚点表与清理后 DOM 的一致性；几何仍只放在端到端 |
 | 端到端测试 | `tests/e2e/*.spec.ts` | `npm run test:e2e` | 真实浏览器里的首次使用、保存恢复、复制、键盘、布局、预览扫描线、隐私拦截、玩家主页读取、玩家搜索（三模式，本地 Worker/mock） |

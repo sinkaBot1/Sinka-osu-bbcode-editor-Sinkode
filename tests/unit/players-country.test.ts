@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { getCountryName, normalizeCountryCode } from '../../src/players'
+
+describe('国家/地区名称', () => {
+  it('使用内置中文名称', () => {
+    expect(getCountryName('CN')).toBe('中国')
+    expect(getCountryName('US')).toBe('美国')
+    expect(getCountryName('us')).toBe('美国')
+    expect(getCountryName('  us  ')).toBe('美国')
+  })
+
+  it('按产品规则覆盖 HK、MO、TW', () => {
+    expect(getCountryName('HK')).toBe('中国香港')
+    expect(getCountryName('MO')).toBe('中国澳门')
+    expect(getCountryName('TW')).toBe('中国台湾')
+  })
+
+  it('兼容 MAC 和 UK 别名', () => {
+    expect(normalizeCountryCode('MAC')).toBe('MO')
+    expect(normalizeCountryCode('mac')).toBe('MO')
+    expect(getCountryName('MAC')).toBe('中国澳门')
+    expect(normalizeCountryCode('UK')).toBe('GB')
+    expect(getCountryName('UK')).toBe('英国')
+  })
+
+  it('归一化不折叠地区代码', () => {
+    expect(normalizeCountryCode('TW')).toBe('TW')
+    expect(normalizeCountryCode('HK')).toBe('HK')
+    expect(normalizeCountryCode('MO')).toBe('MO')
+  })
+
+  it('空值和非法代码安全回退', () => {
+    expect(getCountryName(null)).toBeNull()
+    expect(getCountryName(undefined)).toBeNull()
+    expect(getCountryName('')).toBeNull()
+    expect(getCountryName('   ')).toBeNull()
+    expect(getCountryName('U1')).toBeNull()
+    expect(getCountryName('US1')).toBeNull()
+    expect(getCountryName('USA')).toBe('USA')
+    expect(getCountryName('AA')).toBe('AA')
+    expect(getCountryName('ZZ')).toBe('未知地区')
+  })
+})
