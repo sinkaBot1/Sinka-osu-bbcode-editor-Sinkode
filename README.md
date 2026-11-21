@@ -120,7 +120,7 @@ src/
   editor/         CodeMirror 集成：高亮、补全、工具栏命令
   preview/        安全预览容器、媒体与折叠交互
   templates/      Pinia 状态、IndexedDB 存储、模板界面与复制
-  players/        玩家搜索页面、Worker 客户端、输入校验与国家/地区展示
+  players/        玩家搜索面板、Worker 客户端、输入校验与国家/地区展示
   help/           固定中文标签参考
   shared/         少量无领域归属的复用工具
 tests/

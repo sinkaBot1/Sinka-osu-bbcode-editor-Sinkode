@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Check, ChevronRight, CircleAlert, Copy, Search, X } from '@lucide/vue'
+import { Check, CircleAlert, Copy, X } from '@lucide/vue'
 import { countGraphemes } from '../shared/text/graphemes'
 import {
   fetchPlayerProfile,
@@ -13,7 +13,6 @@ import {
 import {
   normalizePlayerNameQuery,
   parseProfileUrl,
-  playerInputLimits,
   validatePlayerId,
   type InputFailureReason,
   type PlayerSearchMode,
@@ -23,13 +22,13 @@ import PlayerCountry from './PlayerCountry.vue'
 
 const props = withDefaults(
   defineProps<{
-    initialQuery?: string
+    query?: string
     insertAvailable?: boolean
   }>(),
-  { initialQuery: '', insertAvailable: false },
+  { query: '', insertAvailable: false },
 )
 
-const emit = defineEmits<{ close: []; insert: [source: string] }>()
+const emit = defineEmits<{ close: []; insert: [source: string]; focusQuery: [] }>()
 
 const MODE_OPTIONS: ReadonlyArray<{ value: PlayerSearchMode; label: string }> = [
   { value: 'name', label: '玩家名' },
@@ -41,9 +40,9 @@ const SEARCH_DEBOUNCE_MS = 400
 const FEEDBACK_DURATION_MS = 2000
 
 const mode = ref<PlayerSearchMode>('name')
-const query = ref(props.initialQuery.trim())
-const inputElement = ref<HTMLInputElement | null>(null)
 const validationMessage = ref('')
+const modesElement = ref<HTMLElement | null>(null)
+const modeThumb = ref({ left: 0, width: 0, ready: false })
 
 const searchStatus = ref<'idle' | 'loading' | 'ready' | 'empty' | 'error'>('idle')
 const searchError = ref('')
@@ -67,41 +66,20 @@ let searchController: AbortController | null = null
 let profileController: AbortController | null = null
 let searchGeneration = 0
 let profileGeneration = 0
+let modeResizeObserver: ResizeObserver | undefined
 
-defineExpose({ focusSearch })
-
-function focusSearch() {
-  inputElement.value?.focus()
-}
-
-const inputPlaceholder = computed(() => {
-  if (mode.value === 'name') return '输入玩家名或 @玩家名'
-  if (mode.value === 'id') return '输入数字 ID'
-  return '粘贴 osu! 主页链接'
-})
-
-const inputLabel = computed(() => {
-  if (mode.value === 'name') return '搜索玩家名'
-  if (mode.value === 'id') return '读取玩家 ID'
-  return '读取 osu! 主页链接'
-})
-
-const inputMaxLength = computed(() => {
-  if (mode.value === 'name') return playerInputLimits.name
-  if (mode.value === 'id') return playerInputLimits.id
-  return playerInputLimits.profileUrl
-})
+defineExpose({ submit: submitSearch })
 
 const submitLabel = computed(() => (mode.value === 'name' ? '搜索' : '读取'))
 
 const inputHint = computed(() => {
   if (mode.value === 'name') {
-    const parsed = normalizePlayerNameQuery(query.value)
+    const parsed = normalizePlayerNameQuery(props.query)
     if (parsed.ok && parsed.value.value.length === 1) return '再输入 1 个字符即可搜索。'
-    return '用户名包含匹配，不是拼写纠错；至少输入 2 个字符。'
+    return '用户名按包含匹配，不是拼写纠错；至少输入 2 个字符，按 Enter 可立即搜索。'
   }
-  if (mode.value === 'id') return '只接受 1–10 位数字，不能以 0 开头。'
-  return '只接受 https://osu.ppy.sh/users/… 链接。'
+  if (mode.value === 'id') return '只接受 1–10 位数字，不能以 0 开头；按 Enter 或「读取」直接读取。'
+  return '只接受 https://osu.ppy.sh/users/… 链接；按 Enter 或「读取」直接读取。'
 })
 
 const visibleTotal = computed(() =>
@@ -127,18 +105,25 @@ const profileAnnouncement = computed(() => {
   return ''
 })
 
-watch(query, () => {
-  validationMessage.value = ''
-  resetSearchState()
-  if (mode.value === 'name') scheduleNameSearch()
-})
+watch(
+  () => props.query,
+  () => {
+    validationMessage.value = ''
+    resetSearchState()
+    if (mode.value === 'name') scheduleNameSearch()
+  },
+)
 
 onMounted(() => {
-  void nextTick(() => inputElement.value?.focus())
+  observeModeThumb()
+  window.addEventListener('resize', measureModeThumb)
   if (mode.value === 'name') scheduleNameSearch()
 })
 
 onBeforeUnmount(() => {
+  modeResizeObserver?.disconnect()
+  modeResizeObserver = undefined
+  window.removeEventListener('resize', measureModeThumb)
   cancelDebounce()
   cancelSearch()
   cancelProfile()
@@ -199,20 +184,51 @@ function resetSearchState() {
   resetProfile()
 }
 
+function measureModeThumb() {
+  const track = modesElement.value
+  const active = track?.querySelector<HTMLElement>('.player-search-mode.is-active')
+  if (!track || !active) return
+
+  const trackRect = track.getBoundingClientRect()
+  const activeRect = active.getBoundingClientRect()
+  modeThumb.value = {
+    left: activeRect.left - trackRect.left - track.clientLeft + track.scrollLeft,
+    width: activeRect.width,
+    ready: true,
+  }
+}
+
+function observeModeThumb() {
+  const track = modesElement.value
+  if (!track) return
+  measureModeThumb()
+  if (typeof ResizeObserver === 'undefined') return
+
+  modeResizeObserver = new ResizeObserver(measureModeThumb)
+  modeResizeObserver.observe(track)
+  for (const button of track.querySelectorAll<HTMLElement>('.player-search-mode')) {
+    modeResizeObserver.observe(button)
+  }
+}
+
 function changeMode(next: PlayerSearchMode) {
-  if (next === mode.value) return
+  if (next === mode.value) {
+    emit('focusQuery')
+    return
+  }
   mode.value = next
   validationMessage.value = ''
   resetSearchState()
   if (next === 'name') scheduleNameSearch()
-  void nextTick(() => inputElement.value?.focus())
+  void nextTick(measureModeThumb)
+  emit('focusQuery')
 }
 
 function scheduleNameSearch() {
   cancelDebounce()
   cancelSearch()
 
-  const parsed = normalizePlayerNameQuery(query.value)
+  const parsed = normalizePlayerNameQuery(props.query)
   if (!parsed.ok) {
     if (parsed.reason !== 'empty') validationMessage.value = nameFailureText(parsed.reason)
     return
@@ -229,7 +245,7 @@ function submitSearch() {
   validationMessage.value = ''
 
   if (mode.value === 'name') {
-    const parsed = normalizePlayerNameQuery(query.value)
+    const parsed = normalizePlayerNameQuery(props.query)
     if (!parsed.ok) {
       validationMessage.value =
         parsed.reason === 'empty' ? '请输入玩家名。' : nameFailureText(parsed.reason)
@@ -245,7 +261,7 @@ function submitSearch() {
   }
 
   if (mode.value === 'id') {
-    const parsed = validatePlayerId(query.value)
+    const parsed = validatePlayerId(props.query)
     if (!parsed.ok) {
       validationMessage.value =
         parsed.reason === 'empty' ? '请输入数字 ID。' : idFailureText(parsed.reason)
@@ -255,7 +271,7 @@ function submitSearch() {
     return
   }
 
-  const parsed = parseProfileUrl(query.value)
+  const parsed = parseProfileUrl(props.query)
   if (!parsed.ok) {
     validationMessage.value =
       parsed.reason === 'empty' ? '请粘贴 osu! 主页链接。' : urlFailureText(parsed.reason)
@@ -360,7 +376,7 @@ async function loadProfile(identifier: string, user: PlayerSearchUser | null) {
 
 function retrySearch() {
   if (mode.value === 'name') {
-    const parsed = normalizePlayerNameQuery(query.value)
+    const parsed = normalizePlayerNameQuery(props.query)
     if (parsed.ok && parsed.value.searchable) {
       cancelDebounce()
       void runSearch(parsed.value.value, 1, false)
@@ -377,12 +393,12 @@ function retryProfile() {
   }
 
   if (mode.value === 'id') {
-    const parsed = validatePlayerId(query.value)
+    const parsed = validatePlayerId(props.query)
     if (parsed.ok) void loadProfile(parsed.value, null)
     return
   }
   if (mode.value === 'url') {
-    const parsed = parseProfileUrl(query.value)
+    const parsed = parseProfileUrl(props.query)
     if (parsed.ok) void loadProfile(parsed.value.identifier, null)
   }
 }
@@ -425,18 +441,12 @@ function insertRaw() {
   }, FEEDBACK_DURATION_MS)
 }
 
-function closePage() {
+function closePanel() {
   cancelDebounce()
   cancelSearch()
   cancelProfile()
   clearFeedbackTimer()
   emit('close')
-}
-
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape') return
-  event.preventDefault()
-  closePage()
 }
 
 function nameFailureText(reason: InputFailureReason) {
@@ -482,221 +492,165 @@ function errorText(error: unknown, context: 'search' | 'profile') {
 
 <template>
   <section
-    id="player-search-page"
-    class="player-search-page"
+    id="player-search-panel"
+    class="player-search-panel"
     role="dialog"
     aria-modal="false"
     aria-labelledby="player-search-title"
-    @keydown="handleKeydown"
   >
-    <header class="player-search-header">
-      <div class="player-search-heading">
-        <h2 id="player-search-title">玩家搜索</h2>
-        <p>通过自有 Worker 读取 osu! 公开资料；不登录、不上传、不发送编辑内容。</p>
+    <header class="player-search-panel-head">
+      <h2 id="player-search-title" class="visually-hidden">玩家搜索</h2>
+      <div ref="modesElement" class="player-search-modes" role="tablist" aria-label="搜索模式">
+        <span
+          class="player-search-mode-thumb"
+          :class="{ 'is-ready': modeThumb.ready }"
+          :style="{ width: `${modeThumb.width}px`, transform: `translateX(${modeThumb.left}px)` }"
+          aria-hidden="true"
+        ></span>
+        <button
+          v-for="option in MODE_OPTIONS"
+          :key="option.value"
+          class="player-search-mode"
+          :class="{ 'is-active': mode === option.value }"
+          type="button"
+          role="tab"
+          :aria-selected="mode === option.value"
+          @click="changeMode(option.value)"
+        >
+          {{ option.label }}
+        </button>
       </div>
+      <button class="player-search-submit" type="button" @click="submitSearch">
+        {{ submitLabel }}
+      </button>
       <button
         class="player-search-close"
         type="button"
         title="关闭玩家搜索"
         aria-label="关闭玩家搜索"
-        @click="closePage"
+        @click="closePanel"
       >
         <X :size="16" :stroke-width="2" aria-hidden="true" />
       </button>
     </header>
 
-    <div class="player-search-body">
-      <section class="player-search-sidebar" aria-label="搜索与候选">
-        <form class="player-search-form" @submit.prevent="submitSearch">
-          <div class="player-search-modes" role="tablist" aria-label="搜索模式">
-            <button
-              v-for="option in MODE_OPTIONS"
-              :key="option.value"
-              class="player-search-mode"
-              :class="{ 'is-active': mode === option.value }"
-              type="button"
-              role="tab"
-              :aria-selected="mode === option.value"
-              @click="changeMode(option.value)"
-            >
-              {{ option.label }}
-            </button>
-          </div>
+    <p
+      id="player-search-help"
+      class="player-search-help"
+      :class="{ 'is-error': validationMessage }"
+      :role="validationMessage ? 'alert' : undefined"
+    >
+      <CircleAlert v-if="validationMessage" :size="14" :stroke-width="2" aria-hidden="true" />
+      <span>{{ validationMessage || inputHint }}</span>
+    </p>
 
-          <div class="player-search-input-row">
-            <label class="player-search-input-shell">
-              <Search :size="16" :stroke-width="2" aria-hidden="true" />
-              <span class="visually-hidden">{{ inputLabel }}</span>
-              <input
-                ref="inputElement"
-                v-model="query"
-                type="search"
-                :name="`player-search-${mode}`"
-                :placeholder="inputPlaceholder"
-                :aria-label="inputLabel"
-                aria-describedby="player-search-help"
-                :maxlength="inputMaxLength"
-                :inputmode="mode === 'id' ? 'numeric' : 'text'"
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck="false"
-              />
-            </label>
-            <button class="player-search-submit" type="submit">{{ submitLabel }}</button>
-          </div>
+    <div class="player-search-scroll">
+      <div class="player-search-results" :aria-busy="searchStatus === 'loading' || loadingMore">
+        <p class="visually-hidden" role="status">{{ searchAnnouncement }}</p>
 
-          <p
-            id="player-search-help"
-            class="player-search-help"
-            :class="{ 'is-error': validationMessage }"
-            :role="validationMessage ? 'alert' : undefined"
-          >
-            <CircleAlert v-if="validationMessage" :size="14" :stroke-width="2" aria-hidden="true" />
-            <span>{{ validationMessage || inputHint }}</span>
-          </p>
-        </form>
-
-        <div class="player-search-results" :aria-busy="searchStatus === 'loading' || loadingMore">
-          <p class="visually-hidden" role="status">{{ searchAnnouncement }}</p>
-
-          <div v-if="searchResult" class="player-search-summary">
-            <span class="player-search-summary-main">
-              关键词 <code>{{ searchResult.query }}</code> · 第
-              <span class="player-search-number">{{ searchResult.page }}</span> 页 · 共
-              <span class="player-search-number">{{ searchResult.total }}</span> 条
-            </span>
-            <span v-if="searchResult.truncated" class="player-search-summary-warning">
-              仅显示前 100 条，请输入更完整的关键词
-            </span>
-            <span class="player-search-summary-cached">
-              {{ searchResult.cached ? '缓存' : '实时' }}
-            </span>
-            <span class="player-search-summary-state">
-              {{ searchResult.has_more ? '还有下一页' : '已到最后一页' }}
-            </span>
-            <span v-if="!searchResult.truncated" class="player-search-summary-state">
-              结果完整
-            </span>
-            <span v-if="searchResult.total > 100" class="player-search-summary-count">
-              已显示 {{ users.length }} / {{ visibleTotal }}
-            </span>
-          </div>
-
-          <div v-if="searchStatus === 'loading'" class="player-search-state" role="status">
-            <span class="player-search-state-mark" aria-hidden="true"></span>
-            <p class="player-search-state-title">搜索中…</p>
-            <p class="player-search-state-text">正在向 Worker 请求候选，请稍候。</p>
-          </div>
-
-          <div
-            v-else-if="searchStatus === 'error'"
-            class="player-search-state is-error"
-            role="alert"
-          >
-            <span class="player-search-state-mark" aria-hidden="true"></span>
-            <p class="player-search-state-title">搜索失败</p>
-            <p class="player-search-state-text">{{ searchError }}</p>
-            <button class="player-search-state-action" type="button" @click="retrySearch">
-              重试
-            </button>
-          </div>
-
-          <div v-else-if="searchStatus === 'empty'" class="player-search-state" role="status">
-            <span class="player-search-state-mark" aria-hidden="true"></span>
-            <p class="player-search-state-title">未找到匹配的玩家</p>
-            <p class="player-search-state-text">
-              可以换更完整的关键词，或改用玩家 ID / 主页链接精确读取。搜索不是拼写纠错。
-            </p>
-          </div>
-
-          <template v-else-if="searchStatus === 'ready'">
-            <ul class="player-search-list" aria-label="玩家候选">
-              <li v-for="user in users" :key="user.id">
-                <button
-                  class="player-result"
-                  :class="{ 'is-active': activeUserId === user.id }"
-                  type="button"
-                  :aria-pressed="activeUserId === user.id"
-                  aria-controls="player-profile-panel"
-                  @click="selectCandidate(user)"
-                >
-                  <PlayerAvatar :src="user.avatar_url" :name="user.username" />
-                  <span class="player-result-copy">
-                    <span class="player-result-heading">
-                      <strong class="player-result-name">{{ user.username }}</strong>
-                      <span class="player-result-id">#{{ user.id }}</span>
-                    </span>
-                    <span class="player-result-meta">
-                      <PlayerCountry :code="user.country_code" />
-                      <span
-                        class="player-badge"
-                        :class="user.is_active ? 'is-positive' : 'is-muted'"
-                      >
-                        {{ user.is_active ? '活跃' : '不活跃' }}
-                      </span>
-                      <span
-                        class="player-badge"
-                        :class="user.is_online ? 'is-positive' : 'is-muted'"
-                      >
-                        {{ user.is_online ? '在线' : '离线' }}
-                      </span>
-                      <span
-                        class="player-badge"
-                        :class="user.is_deleted ? 'is-danger' : 'is-muted'"
-                      >
-                        {{ user.is_deleted ? '已删除' : '有效账号' }}
-                      </span>
-                      <span
-                        class="player-badge"
-                        :class="user.is_supporter ? 'is-accent' : 'is-muted'"
-                      >
-                        {{ user.is_supporter ? 'Supporter' : '普通用户' }}
-                      </span>
-                    </span>
-                  </span>
-                  <span class="visually-hidden">读取该玩家的主页原文</span>
-                  <ChevronRight
-                    class="player-result-arrow"
-                    :size="15"
-                    :stroke-width="2"
-                    aria-hidden="true"
-                  />
-                </button>
-              </li>
-            </ul>
-
-            <p v-if="loadMoreError" class="player-search-more-error" role="alert">
-              {{ loadMoreError }}
-            </p>
-            <div v-if="searchResult?.has_more && searchResult.page < 5" class="player-search-more">
-              <button
-                class="player-search-more-button"
-                type="button"
-                :disabled="loadingMore"
-                @click="loadMore"
-              >
-                {{ loadingMore ? '加载中…' : `加载第 ${searchResult.page + 1} 页` }}
-              </button>
-            </div>
-          </template>
-
-          <div v-else class="player-search-state">
-            <span class="player-search-state-mark" aria-hidden="true"></span>
-            <p class="player-search-state-title">等待输入</p>
-            <p class="player-search-state-text">
-              {{
-                mode === 'name'
-                  ? '输入至少 2 个字符后自动搜索候选，点选候选再读取原文。'
-                  : mode === 'id'
-                    ? '输入数字 ID 后点击「读取」。'
-                    : '粘贴 osu! 主页链接后点击「读取」。'
-              }}
-            </p>
-          </div>
+        <div v-if="searchResult" class="player-search-summary">
+          <span class="player-search-summary-main">
+            关键词 <code>{{ searchResult.query }}</code> · 第
+            <span class="player-search-number">{{ searchResult.page }}</span> 页 · 共
+            <span class="player-search-number">{{ searchResult.total }}</span> 条
+          </span>
+          <span v-if="searchResult.truncated" class="player-search-summary-warning">
+            仅显示前 100 条，请输入更完整的关键词
+          </span>
+          <span class="player-search-summary-cached">
+            {{ searchResult.cached ? '缓存' : '实时' }}
+          </span>
+          <span class="player-search-summary-state">
+            {{ searchResult.has_more ? '还有下一页' : '已到最后一页' }}
+          </span>
+          <span v-if="!searchResult.truncated" class="player-search-summary-state"> 结果完整 </span>
+          <span v-if="searchResult.total > 100" class="player-search-summary-count">
+            已显示 {{ users.length }} / {{ visibleTotal }}
+          </span>
         </div>
-      </section>
 
-      <section class="player-search-reference" aria-label="主页原文参考">
+        <div v-if="searchStatus === 'loading'" class="player-search-state" role="status">
+          <span class="player-search-state-mark" aria-hidden="true"></span>
+          <p class="player-search-state-title">搜索中…</p>
+          <p class="player-search-state-text">正在向 Worker 请求候选，请稍候。</p>
+        </div>
+
+        <div v-else-if="searchStatus === 'error'" class="player-search-state is-error" role="alert">
+          <span class="player-search-state-mark" aria-hidden="true"></span>
+          <p class="player-search-state-title">搜索失败</p>
+          <p class="player-search-state-text">{{ searchError }}</p>
+          <button class="player-search-state-action" type="button" @click="retrySearch">
+            重试
+          </button>
+        </div>
+
+        <div v-else-if="searchStatus === 'empty'" class="player-search-state" role="status">
+          <span class="player-search-state-mark" aria-hidden="true"></span>
+          <p class="player-search-state-title">未找到匹配的玩家</p>
+          <p class="player-search-state-text">
+            可以换更完整的关键词，或改用玩家 ID / 主页链接精确读取。搜索不是拼写纠错。
+          </p>
+        </div>
+
+        <template v-else-if="searchStatus === 'ready'">
+          <ul class="player-search-list" aria-label="玩家候选">
+            <li v-for="user in users" :key="user.id">
+              <button
+                class="player-result"
+                :class="{ 'is-active': activeUserId === user.id }"
+                type="button"
+                :aria-pressed="activeUserId === user.id"
+                aria-controls="player-profile-panel"
+                @click="selectCandidate(user)"
+              >
+                <PlayerAvatar :src="user.avatar_url" :name="user.username" />
+                <span class="player-result-copy">
+                  <span class="player-result-heading">
+                    <strong class="player-result-name">{{ user.username }}</strong>
+                    <span class="player-result-id">#{{ user.id }}</span>
+                  </span>
+                  <PlayerCountry class="player-result-country" :code="user.country_code" />
+                </span>
+                <span class="visually-hidden">读取该玩家的主页原文</span>
+              </button>
+            </li>
+          </ul>
+
+          <p v-if="loadMoreError" class="player-search-more-error" role="alert">
+            {{ loadMoreError }}
+          </p>
+          <div v-if="searchResult?.has_more && searchResult.page < 5" class="player-search-more">
+            <button
+              class="player-search-more-button"
+              type="button"
+              :disabled="loadingMore"
+              @click="loadMore"
+            >
+              {{ loadingMore ? '加载中…' : `加载第 ${searchResult.page + 1} 页` }}
+            </button>
+          </div>
+        </template>
+
+        <div v-else class="player-search-state">
+          <span class="player-search-state-mark" aria-hidden="true"></span>
+          <p class="player-search-state-title">等待输入</p>
+          <p class="player-search-state-text">
+            {{
+              mode === 'name'
+                ? '在上方输入至少 2 个字符，候选会显示在这里。'
+                : mode === 'id'
+                  ? '在上方输入数字 ID 后按 Enter 或「读取」。'
+                  : '在上方粘贴 osu! 主页链接后按 Enter 或「读取」。'
+            }}
+          </p>
+        </div>
+      </div>
+
+      <section
+        v-if="profileStatus !== 'idle'"
+        class="player-search-reference"
+        aria-label="主页原文参考"
+      >
         <p class="visually-hidden" role="status">{{ profileAnnouncement }}</p>
         <div v-if="profileStatus === 'loading'" class="player-search-state" role="status">
           <span class="player-search-state-mark" aria-hidden="true"></span>
@@ -788,14 +742,6 @@ function errorText(error: unknown, context: 'search' | 'profile') {
             <pre class="player-raw">{{ profile.raw }}</pre>
           </div>
         </article>
-
-        <div v-else class="player-search-state">
-          <span class="player-search-state-mark" aria-hidden="true"></span>
-          <p class="player-search-state-title">主页原文会显示在这里</p>
-          <p class="player-search-state-text">
-            先在左侧定位玩家。玩家名模式需要点选候选；玩家 ID 和主页链接模式点击「读取」即可。
-          </p>
-        </div>
       </section>
     </div>
   </section>

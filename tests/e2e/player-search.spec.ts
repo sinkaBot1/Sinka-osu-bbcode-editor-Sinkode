@@ -57,14 +57,118 @@ async function mockAvatar(page: Page) {
 }
 
 async function openSearch(page: Page) {
-  await page.locator('.header-search input').click()
+  const input = page.locator('.header-search input')
+  await input.click()
   const dialog = page.getByRole('dialog', { name: '玩家搜索' })
   await expect(dialog).toBeVisible()
-  await expect(dialog.locator('.player-search-input-shell input')).toBeFocused()
+  await expect(input).toBeFocused()
   return dialog
 }
 
-test('玩家搜索页完整呈现子集数据、分页、国旗、复制与插入', async ({ page, context }) => {
+test('玩家搜索面板的左右边缘与宽度跟随顶栏搜索框', async ({ page }) => {
+  await openEditor(page)
+  const dialog = await openSearch(page)
+  const edgeGap = () =>
+    dialog.evaluate((element) => {
+      const panel = element.getBoundingClientRect()
+      const input = document.querySelector('.header-search input')!.getBoundingClientRect()
+      return Math.max(
+        Math.abs(panel.left - input.left),
+        Math.abs(panel.right - input.right),
+        Math.abs(panel.width - input.width),
+      )
+    })
+
+  // 面板不再以视口中心定位，左右边缘与输入框对齐且同宽。
+  expect(await edgeGap()).toBeLessThanOrEqual(1)
+
+  await page.setViewportSize({ width: 1000, height: 720 })
+  await expect.poll(edgeGap).toBeLessThanOrEqual(1)
+
+  // 最窄的可显示宽度：面板仍与输入框同宽，且不溢出视口。
+  await page.setViewportSize({ width: 801, height: 720 })
+  await expect.poll(edgeGap).toBeLessThanOrEqual(1)
+  const panelBox = await dialog.boundingBox()
+  expect(panelBox).not.toBeNull()
+  expect(panelBox!.x).toBeGreaterThanOrEqual(0)
+  expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(801)
+})
+
+test('搜索模式共用一个滑块，滑块位置与选中项对齐', async ({ page }) => {
+  await openEditor(page)
+  const dialog = await openSearch(page)
+
+  const readModeGeometry = () =>
+    dialog.evaluate((element) => {
+      const track = element.querySelector<HTMLElement>('.player-search-modes')!
+      const thumb = element.querySelector<HTMLElement>('.player-search-mode-thumb')!
+      const active = element.querySelector<HTMLElement>('.player-search-mode.is-active')!
+      const inactive = element.querySelector<HTMLElement>('.player-search-mode:not(.is-active)')!
+      const input = document.querySelector<HTMLElement>('.header-search input')!
+      const trackRect = track.getBoundingClientRect()
+      const thumbRect = thumb.getBoundingClientRect()
+      const activeRect = active.getBoundingClientRect()
+
+      return {
+        trackBackground: getComputedStyle(track).backgroundColor,
+        inputBackground: getComputedStyle(input).backgroundColor,
+        thumbOpacity: getComputedStyle(thumb).opacity,
+        thumbOffset: thumbRect.left - trackRect.left,
+        thumbWidth: thumbRect.width,
+        activeOffset: activeRect.left - trackRect.left,
+        activeWidth: activeRect.width,
+        activeColor: getComputedStyle(active).color,
+        inactiveColor: getComputedStyle(inactive).color,
+      }
+    })
+
+  await expect.poll(async () => (await readModeGeometry()).thumbOpacity).toBe('1')
+  const initial = await readModeGeometry()
+  expect(initial.trackBackground).not.toBe(initial.inputBackground)
+  expect(initial.activeColor).not.toBe(initial.inactiveColor)
+  expect(Math.abs(initial.thumbOffset - initial.activeOffset)).toBeLessThanOrEqual(1)
+  expect(Math.abs(initial.thumbWidth - initial.activeWidth)).toBeLessThanOrEqual(1)
+
+  for (const name of ['玩家 ID', '主页链接', '玩家名']) {
+    await dialog.getByRole('tab', { name }).click()
+    await expect
+      .poll(async () => {
+        const geometry = await readModeGeometry()
+        return Math.max(
+          Math.abs(geometry.thumbOffset - geometry.activeOffset),
+          Math.abs(geometry.thumbWidth - geometry.activeWidth),
+        )
+      })
+      .toBeLessThanOrEqual(1)
+  }
+})
+
+test('指针切换模式后搜索框不显示键盘焦点环，键盘回到搜索框时恢复', async ({ page }) => {
+  await openEditor(page)
+  const dialog = await openSearch(page)
+  const input = page.locator('.header-search input')
+
+  const outline = () =>
+    input.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { style: style.outlineStyle, width: style.outlineWidth }
+    })
+
+  // 点击模式页签是指针操作，焦点交还搜索框后只保留描边，不应出现 2px 焦点环。
+  await dialog.getByRole('tab', { name: '玩家 ID' }).click()
+  await expect(input).toBeFocused()
+  expect((await outline()).style).not.toBe('solid')
+
+  // 键盘离开再回到搜索框时，焦点环必须出现。
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await expect(input).toBeFocused()
+  const keyboardOutline = await outline()
+  expect(keyboardOutline.style).toBe('solid')
+  expect(keyboardOutline.width).toBe('2px')
+})
+
+test('玩家搜索面板完整呈现子集数据、分页、国旗、复制与插入', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const editor = await openEmptyEditor(page)
   await editor.click()
@@ -119,37 +223,83 @@ test('玩家搜索页完整呈现子集数据、分页、国旗、复制与插�
   })
 
   const dialog = await openSearch(page)
-  await expect(page.locator('.workspace')).toHaveAttribute('inert', '')
-  await expect(page.locator('.workspace')).toHaveAttribute('aria-hidden', 'true')
-  await dialog.locator('.player-search-input-shell input').fill('chocomin')
+  await expect(page.locator('.workspace')).not.toHaveAttribute('inert', '')
+  await expect(page.locator('.workspace')).not.toHaveAttribute('aria-hidden', 'true')
+  const panelStyle = await dialog.evaluate((element) => {
+    const style = getComputedStyle(element)
+    const rect = element.getBoundingClientRect()
+    const input = document.querySelector('.header-search input')!.getBoundingClientRect()
+    return {
+      radius: style.borderTopLeftRadius,
+      shadow: style.boxShadow,
+      borderWidth: style.borderTopWidth,
+      top: rect.top,
+      inputBottom: input.bottom,
+      width: rect.width,
+      inputWidth: input.width,
+      opacity: style.opacity,
+    }
+  })
+  // 内容族下拉浮层（与主题选择器同族）：12px 圆角、有投影、1px 轮廓，紧贴搜索框下缘。
+  expect(panelStyle.radius).toBe('12px')
+  expect(panelStyle.shadow).not.toBe('none')
+  expect(panelStyle.borderWidth).toBe('1px')
+  expect(Math.abs(panelStyle.top - panelStyle.inputBottom)).toBeLessThanOrEqual(1)
+  expect(Math.abs(panelStyle.width - panelStyle.inputWidth)).toBeLessThanOrEqual(1)
+  // 没有入场动画：打开后立即是完全不透明的最终状态。
+  expect(panelStyle.opacity).toBe('1')
+  await page.locator('.header-search input').fill('chocomin')
   await expect(dialog.locator('.player-result')).toHaveCount(4)
 
   const first = dialog.locator('.player-result').nth(0)
   await expect(first).toContainText('chocomint')
   await expect(first).toContainText('#124493')
-  await expect(first).toContainText('美国')
-  await expect(first).toContainText('US')
-  await expect(first).toContainText('活跃')
-  await expect(first).toContainText('在线')
-  await expect(first).toContainText('有效账号')
-  await expect(first).toContainText('Supporter')
+  await expect(first.locator('.player-result-country')).toHaveText('美国')
+  await expect(first.locator('.player-country-code')).toHaveCount(0)
+  await expect(first).not.toContainText('US')
+  await expect(first).not.toContainText('活跃')
+  await expect(first).not.toContainText('Supporter')
   await expect(first.locator('.player-avatar img')).toHaveAttribute(
     'src',
     'https://a.ppy.sh/124493',
   )
 
+  // 玩家横幅：头像在左，右侧第一行是玩家名与数字 ID，第二行是旗帜与国家名称。
+  const banner = await first.evaluate((element) => {
+    const avatar = element.querySelector('.player-avatar')!.getBoundingClientRect()
+    const name = element.querySelector('.player-result-name')!.getBoundingClientRect()
+    const id = element.querySelector('.player-result-id')!.getBoundingClientRect()
+    const country = element.querySelector('.player-result-country')!.getBoundingClientRect()
+    const row = element.getBoundingClientRect()
+    return {
+      avatarLeft: avatar.left,
+      avatarCenterY: (avatar.top + avatar.bottom) / 2,
+      rowCenterY: (row.top + row.bottom) / 2,
+      nameLeft: name.left,
+      nameTop: name.top,
+      idCenterY: (id.top + id.bottom) / 2,
+      nameCenterY: (name.top + name.bottom) / 2,
+      countryLeft: country.left,
+      countryTop: country.top,
+    }
+  })
+  expect(banner.avatarLeft).toBeLessThan(banner.nameLeft)
+  expect(Math.abs(banner.avatarCenterY - banner.rowCenterY)).toBeLessThanOrEqual(2)
+  expect(Math.abs(banner.nameCenterY - banner.idCenterY)).toBeLessThanOrEqual(2)
+  expect(banner.nameTop).toBeLessThan(banner.countryTop)
+  expect(Math.abs(banner.countryLeft - banner.nameLeft)).toBeLessThanOrEqual(1)
+
   const countryCases = [
-    { index: 1, code: 'hk', name: '中国香港', normalized: 'HK' },
-    { index: 2, code: 'mo', name: '中国澳门', normalized: 'MO' },
-    { index: 3, code: 'tw', name: '中国台湾', normalized: 'TW' },
+    { index: 1, code: 'hk', name: '中国香港' },
+    { index: 2, code: 'mo', name: '中国澳门' },
+    { index: 3, code: 'tw', name: '中国台湾' },
   ]
   for (const item of countryCases) {
     const row = dialog.locator('.player-result').nth(item.index)
     const flag = row.locator(`.player-flag.fi-${item.code}`)
     await expect(flag).toBeVisible()
     await expect(flag).toHaveAttribute('aria-label', `${item.name}旗帜`)
-    await expect(row).toContainText(item.name)
-    await expect(row).toContainText(item.normalized)
+    await expect(row.locator('.player-result-country')).toHaveText(item.name)
     const geometry = await flag.evaluate((element) => {
       const rect = element.getBoundingClientRect()
       const style = getComputedStyle(element)
@@ -179,10 +329,10 @@ test('玩家搜索页完整呈现子集数据、分页、国旗、复制与插�
     )
   }
 
-  await expect(dialog.locator('.player-result').nth(1)).toContainText('不活跃')
-  await expect(dialog.locator('.player-result').nth(1)).toContainText('离线')
-  await expect(dialog.locator('.player-result').nth(2)).toContainText('已删除')
-  await expect(dialog.locator('.player-result').nth(1)).toContainText('普通用户')
+  await expect(dialog.locator('.player-result').nth(1)).not.toContainText('不活跃')
+  await expect(dialog.locator('.player-result').nth(1)).not.toContainText('离线')
+  await expect(dialog.locator('.player-result').nth(2)).not.toContainText('已删除')
+  await expect(dialog.locator('.player-result').nth(1)).not.toContainText('普通用户')
 
   const summary = dialog.locator('.player-search-summary')
   await expect(summary).toContainText('chocomin')
@@ -221,6 +371,19 @@ test('玩家搜索页完整呈现子集数据、分页、国旗、复制与插�
   await expect(page.locator('.header-search input')).toBeFocused()
   await expect(editor).toContainText('草稿：')
   await expect(editor).toContainText(raw)
+
+  // 顶栏输入框按 Enter 重新展开并立即搜索；Esc 与点击面板外都关闭，Esc 后焦点回到搜索框。
+  await page.locator('.header-search input').press('Enter')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('.player-result')).toHaveCount(4)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('.header-search input')).toBeFocused()
+
+  await page.locator('.header-search input').click()
+  await expect(dialog).toBeVisible()
+  await page.mouse.click(5, 300)
+  await expect(dialog).toHaveCount(0)
 
   expect(workerRequests.length).toBeGreaterThan(0)
   for (const requestUrl of workerRequests) {
@@ -261,15 +424,15 @@ test('玩家 ID 与主页链接模式直接精确读取，非法输入不发请�
 
   const dialog = await openSearch(page)
   await dialog.getByRole('tab', { name: '玩家 ID' }).click()
-  const input = dialog.locator('.player-search-input-shell input')
+  const input = page.locator('.header-search input')
 
   await input.fill('000123')
-  await dialog.getByRole('button', { name: '读取' }).click()
+  await input.press('Enter')
   await expect(dialog.getByRole('alert')).toContainText('不能以 0 开头')
   expect(exactIds).toEqual([])
 
   await input.fill('124493')
-  await dialog.getByRole('button', { name: '读取' }).click()
+  await input.press('Enter')
   await expect(dialog.locator('.player-profile-id')).toHaveText('#124493')
   await expect(dialog.locator('.player-raw')).toHaveText('[b]124493[/b]')
   await expect(dialog.locator('.player-profile-stats')).toContainText('来自 Worker 缓存')
@@ -277,12 +440,12 @@ test('玩家 ID 与主页链接模式直接精确读取，非法输入不发请�
 
   await dialog.getByRole('tab', { name: '主页链接' }).click()
   await input.fill('http://osu.ppy.sh/users/124493')
-  await dialog.getByRole('button', { name: '读取' }).click()
+  await input.press('Enter')
   await expect(dialog.getByRole('alert')).toContainText('只接受 https://osu.ppy.sh/users/')
   expect(exactIds).toEqual(['124493'])
 
   await input.fill('https://osu.ppy.sh/users/@chocomint/osu?tab=user')
-  await dialog.getByRole('button', { name: '读取' }).click()
+  await input.press('Enter')
   await expect(dialog.locator('.player-profile-heading h2')).toHaveText('chocomint')
   await expect(dialog.locator('.player-raw')).toHaveText('[b]@chocomint[/b]')
   expect(exactIds).toEqual(['124493', '@chocomint'])
@@ -344,7 +507,7 @@ test('搜索限流、空结果、精确读取 404 与空简介都有明确状态
   })
 
   const dialog = await openSearch(page)
-  const input = dialog.locator('.player-search-input-shell input')
+  const input = page.locator('.header-search input')
 
   await input.fill('chocomin')
   await expect(dialog.getByRole('alert')).toContainText('请求太频繁，请在 9 秒后重试')
@@ -356,11 +519,11 @@ test('搜索限流、空结果、精确读取 404 与空简介都有明确状态
 
   await dialog.getByRole('tab', { name: '玩家 ID' }).click()
   await input.fill('999')
-  await dialog.getByRole('button', { name: '读取' }).click()
+  await input.press('Enter')
   await expect(dialog.getByRole('alert')).toContainText('未找到该 ID')
 
   await input.fill('124493')
-  await dialog.getByRole('button', { name: '读取' }).click()
+  await input.press('Enter')
   await expect(dialog.locator('.player-profile-empty')).toContainText('该玩家简介为空')
   await expect(dialog.getByRole('button', { name: '复制原文' })).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: '插入到光标处' })).toHaveCount(0)

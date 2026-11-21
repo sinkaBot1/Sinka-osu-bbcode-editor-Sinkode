@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchPlayerProfile, searchPlayers } from '../../src/players/api'
-import PlayerSearchPage from '../../src/players/PlayerSearchPage.vue'
+import PlayerSearchPanel from '../../src/players/PlayerSearchPanel.vue'
 import type { PlayerSearchResponse } from '../../src/players/api'
 
 vi.mock('../../src/players/api', () => {
@@ -65,7 +65,7 @@ const profileBody = {
   cached: false,
 }
 
-describe('玩家搜索页面', () => {
+describe('玩家搜索面板', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.mocked(searchPlayers).mockResolvedValue(searchResult)
@@ -78,8 +78,8 @@ describe('玩家搜索页面', () => {
   })
 
   it('延迟搜索后完整显示候选子集，且不自动读取第一个候选', async () => {
-    const wrapper = mount(PlayerSearchPage, {
-      props: { initialQuery: 'chocomin', insertAvailable: true },
+    const wrapper = mount(PlayerSearchPanel, {
+      props: { query: 'chocomin', insertAvailable: true },
     })
 
     expect(searchPlayers).not.toHaveBeenCalled()
@@ -93,21 +93,17 @@ describe('玩家搜索页面', () => {
     const first = wrapper.findAll('.player-result')[0]
     expect(first.text()).toContain('chocomint')
     expect(first.text()).toContain('#124493')
-    expect(first.text()).toContain('美国')
-    expect(first.text()).toContain('US')
-    expect(first.text()).toContain('活跃')
-    expect(first.text()).toContain('在线')
-    expect(first.text()).toContain('有效账号')
-    expect(first.text()).toContain('Supporter')
+    expect(first.find('.player-result-country').text()).toBe('美国')
+    expect(first.text()).not.toContain('US')
+    expect(first.text()).not.toContain('活跃')
+    expect(first.text()).not.toContain('Supporter')
     expect(first.find('.player-flag.fi-us').attributes('aria-label')).toBe('美国旗帜')
 
     const second = wrapper.findAll('.player-result')[1]
-    expect(second.text()).toContain('中国香港')
+    expect(second.find('.player-result-country').text()).toBe('中国香港')
     expect(second.find('.player-flag.fi-hk').exists()).toBe(true)
-    expect(second.text()).toContain('不活跃')
-    expect(second.text()).toContain('离线')
-    expect(second.text()).toContain('已删除')
-    expect(second.text()).toContain('普通用户')
+    expect(second.text()).not.toContain('HK')
+    expect(second.text()).not.toContain('不活跃')
 
     expect(wrapper.find('.player-search-summary').text()).toContain('chocomin')
     expect(wrapper.find('.player-search-summary').text()).toContain('308')
@@ -117,8 +113,8 @@ describe('玩家搜索页面', () => {
   })
 
   it('点选候选取数字 ID 精确读取，并显示原文、字符数和插入动作', async () => {
-    const wrapper = mount(PlayerSearchPage, {
-      props: { initialQuery: 'chocomin', insertAvailable: true },
+    const wrapper = mount(PlayerSearchPanel, {
+      props: { query: 'chocomin', insertAvailable: true },
     })
     await vi.advanceTimersByTimeAsync(400)
     await flushPromises()
@@ -138,9 +134,9 @@ describe('玩家搜索页面', () => {
     expect(wrapper.emitted('insert')).toEqual([['[b]hello[/b]']])
   })
 
-  it('切换模式清空旧结果并保留输入', async () => {
-    const wrapper = mount(PlayerSearchPage, {
-      props: { initialQuery: 'chocomin' },
+  it('切换模式清空旧结果并请求把焦点交还搜索框', async () => {
+    const wrapper = mount(PlayerSearchPanel, {
+      props: { query: 'chocomin' },
     })
     await vi.advanceTimersByTimeAsync(400)
     await flushPromises()
@@ -150,8 +146,7 @@ describe('玩家搜索页面', () => {
     await flushPromises()
 
     expect(wrapper.findAll('.player-result')).toHaveLength(0)
-    expect(
-      (wrapper.get('.player-search-input-shell input').element as HTMLInputElement).value,
-    ).toBe('chocomin')
+    expect(wrapper.findAll('.player-search-mode')[1].attributes('aria-selected')).toBe('true')
+    expect(wrapper.emitted('focusQuery')).toHaveLength(1)
   })
 })

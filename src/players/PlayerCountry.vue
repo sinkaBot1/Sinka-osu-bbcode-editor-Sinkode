@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { getCountryFlagClass, getCountryName, normalizeCountryCode } from './country'
+import { getCountryFlagClass, getCountryName } from './country'
 
 const props = defineProps<{ code: string | null }>()
 
-const normalizedCode = computed(() => normalizeCountryCode(props.code))
 const name = computed(() => getCountryName(props.code))
 const flagClass = computed(() => getCountryFlagClass(props.code))
 </script>
@@ -22,6 +21,5 @@ const flagClass = computed(() => getCountryFlagClass(props.code))
     <span class="player-country-name" :class="{ 'is-unknown': !name }">
       {{ name ?? '未提供地区' }}
     </span>
-    <span v-if="normalizedCode" class="player-country-code">{{ normalizedCode }}</span>
   </span>
 </template>

@@ -58,7 +58,7 @@ import {
   useWorkspaceStore,
 } from '../templates'
 import { HelpPanel } from '../help'
-import { PlayerSearchPage } from '../players'
+import { PlayerSearchPanel } from '../players'
 import { THEMES } from '../templates/storage/types'
 import SplashScreen from './SplashScreen.vue'
 
@@ -78,18 +78,21 @@ const headerElement = ref<HTMLElement | null>(null)
 const expandedHeaderHeight = ref(56)
 const headerOpen = ref(true)
 // 文本输入框在浏览器里始终匹配 :focus-visible（鼠标点击也算），
-// 因此用指针按下来区分聚焦方式：鼠标点击只换描边色，键盘聚焦才加焦点环。
+// 因此记录最近一次交互来源，并在搜索框获得焦点时决定是否显示焦点环。
+// 只在聚焦时读取来源，输入过程中的按键不会让焦点环突然出现或消失。
+let playerSearchFocusIntent: 'pointer' | 'keyboard' = 'keyboard'
 const playerSearchPointerFocus = ref(false)
+const headerSearchBoxElement = ref<HTMLElement | null>(null)
 const headerSearchElement = ref<HTMLInputElement | null>(null)
 const headerSearchQuery = ref('')
-const playerSearchInitialQuery = ref('')
 const playerSearchOpen = ref(false)
-const playerSearchPage = ref<{ focusSearch: () => void } | null>(null)
+const playerSearchPanel = ref<{ submit: () => void } | null>(null)
 const editorReady = ref(false)
 const themeDialogOpen = ref(false)
 const themeButtonElement = ref<HTMLButtonElement | null>(null)
 const themePopoverElement = ref<HTMLElement | null>(null)
 const themePopoverStyle = ref<Record<string, string>>({})
+const playerSearchPanelStyle = ref<Record<string, string>>({})
 const helpOpen = ref(false)
 const helpButtonElement = ref<HTMLButtonElement | null>(null)
 let editorView: EditorView | undefined
@@ -713,6 +716,20 @@ function updateThemePopoverPlacement() {
   }
 }
 
+// 玩家搜索面板挂在顶栏搜索框的正下方：左右边缘与输入框对齐，宽度跟随输入框。
+// 窗口缩放或输入框尺寸变化后重测；面板高度与关闭行为不受影响。
+function updatePlayerSearchPanelPlacement() {
+  const input = headerSearchElement.value
+  if (!input) return
+  const rect = input.getBoundingClientRect()
+  if (rect.width === 0) return
+  playerSearchPanelStyle.value = {
+    '--player-search-panel-top': `${rect.bottom}px`,
+    '--player-search-panel-left': `${rect.left}px`,
+    '--player-search-panel-width': `${rect.width}px`,
+  }
+}
+
 function openThemePicker() {
   if (playerSearchOpen.value) closePlayerSearch(false)
   themeDialogOpen.value = true
@@ -742,12 +759,27 @@ function toggleThemePicker() {
 function openPlayerSearch() {
   if (themeDialogOpen.value) closeThemePicker(false)
   if (helpOpen.value) closeHelp(false)
-  if (playerSearchOpen.value) {
-    playerSearchPage.value?.focusSearch()
-    return
-  }
-  playerSearchInitialQuery.value = headerSearchQuery.value
+  if (playerSearchOpen.value) return
+  // 先测量再打开，面板首帧就落在输入框正下方，不会先闪一下居中位置。
+  updatePlayerSearchPanelPlacement()
   playerSearchOpen.value = true
+}
+
+function submitPlayerSearch() {
+  openPlayerSearch()
+  void nextTick(() => playerSearchPanel.value?.submit())
+}
+
+function notePlayerSearchFocusIntent(event: Event) {
+  playerSearchFocusIntent = event.type === 'pointerdown' ? 'pointer' : 'keyboard'
+}
+
+function handleHeaderSearchFocus() {
+  playerSearchPointerFocus.value = playerSearchFocusIntent === 'pointer'
+}
+
+function focusHeaderSearch() {
+  headerSearchElement.value?.focus()
 }
 
 function closePlayerSearch(restoreFocus = true) {
@@ -779,9 +811,16 @@ function toggleHelp() {
   else openHelp()
 }
 
-// 文档级 pointerdown 同时服务于主题弹层与工具栏溢出浮层：两者都是点击外部关闭的浮层。
+// 文档级 pointerdown 同时服务于玩家搜索面板、主题弹层与工具栏溢出浮层：三者都是点击外部关闭的浮层。
 function handleDocumentPointerDown(event: PointerEvent) {
   const target = event.target as Node
+  if (playerSearchOpen.value) {
+    const element = target instanceof Element ? target : null
+    const insidePanel = element?.closest('#player-search-panel')
+    if (!headerSearchBoxElement.value?.contains(target) && !insidePanel) {
+      closePlayerSearch(false)
+    }
+  }
   if (toolbarMoreOpen.value) {
     if (
       toolbarMoreButtonElement.value?.contains(target) ||
@@ -797,6 +836,11 @@ function handleDocumentPointerDown(event: PointerEvent) {
 }
 
 function handleThemeKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && playerSearchOpen.value) {
+    event.preventDefault()
+    closePlayerSearch()
+    return
+  }
   if (event.key === 'Escape' && themeDialogOpen.value) {
     event.preventDefault()
     closeThemePicker()
@@ -815,11 +859,16 @@ function handleThemeKeydown(event: KeyboardEvent) {
 function handleWindowResize() {
   updateThemePopoverPlacement()
   if (toolbarMoreOpen.value) updateToolbarMorePlacement()
+  if (!playerSearchOpen.value) return
+  // 顶栏搜索框在 ≤800px 隐藏，面板没有锚点，跟随关闭；其余宽度重测中心点。
+  if (window.innerWidth <= 800) closePlayerSearch(false)
+  else updatePlayerSearchPanelPlacement()
 }
 
 function toggleHeader() {
   headerOpen.value = !headerOpen.value
   if (!headerOpen.value && themeDialogOpen.value) closeThemePicker(false)
+  if (!headerOpen.value && playerSearchOpen.value) closePlayerSearch(false)
 }
 
 // ---- 主题切换的圆揭示动画 ----
@@ -934,6 +983,9 @@ onMounted(async () => {
   previewScheduler.schedule(editorView.state.doc.toString())
   document.addEventListener('visibilitychange', handleVisibilityChange)
   document.addEventListener('pointerdown', handleDocumentPointerDown)
+  // 捕获阶段记录来源：即使控件停止冒泡，也能在焦点转移前拿到最后一次交互方式。
+  window.addEventListener('pointerdown', notePlayerSearchFocusIntent, true)
+  window.addEventListener('keydown', notePlayerSearchFocusIntent, true)
   window.addEventListener('keydown', handleThemeKeydown)
   window.addEventListener('resize', handleWindowResize)
   window.addEventListener('pagehide', flushPendingSave)
@@ -946,6 +998,8 @@ onUnmounted(() => {
   document.documentElement.removeAttribute('data-theme')
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   document.removeEventListener('pointerdown', handleDocumentPointerDown)
+  window.removeEventListener('pointerdown', notePlayerSearchFocusIntent, true)
+  window.removeEventListener('keydown', notePlayerSearchFocusIntent, true)
   window.removeEventListener('keydown', handleThemeKeydown)
   window.removeEventListener('resize', handleWindowResize)
   window.removeEventListener('pagehide', flushPendingSave)
@@ -975,7 +1029,6 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
     :style="{
       '--header-expanded-height': `${expandedHeaderHeight}px`,
       '--help-top': headerOpen ? `${expandedHeaderHeight}px` : '0px',
-      '--player-search-top': headerOpen ? `${expandedHeaderHeight}px` : '0px',
     }"
   >
     <div
@@ -1006,7 +1059,12 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
               <span class="brand-wordmark" aria-hidden="true"></span>
             </a>
           </div>
-          <div class="header-search" role="search" aria-label="玩家搜索">
+          <div
+            ref="headerSearchBoxElement"
+            class="header-search"
+            role="search"
+            aria-label="玩家搜索"
+          >
             <Search :size="16" :stroke-width="2" aria-hidden="true" />
             <input
               ref="headerSearchElement"
@@ -1016,16 +1074,17 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
               placeholder="搜索玩家 ID 或用户名"
               aria-label="搜索玩家 ID、用户名或主页链接"
               aria-haspopup="dialog"
-              aria-controls="player-search-page"
+              aria-controls="player-search-panel"
               :aria-expanded="playerSearchOpen"
-              maxlength="100"
+              :aria-describedby="playerSearchOpen ? 'player-search-help' : undefined"
+              maxlength="500"
               autocomplete="off"
               spellcheck="false"
               :class="{ 'is-pointer-focus': playerSearchPointerFocus }"
-              @pointerdown="playerSearchPointerFocus = true"
-              @blur="playerSearchPointerFocus = false"
+              @focus="handleHeaderSearchFocus"
               @click="openPlayerSearch"
-              @keydown.enter.prevent="openPlayerSearch"
+              @input="openPlayerSearch"
+              @keydown.enter.prevent="submitPlayerSearch"
             />
           </div>
           <nav class="app-header-actions" aria-label="工作台入口">
@@ -1084,13 +1143,26 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
       </button>
     </div>
 
+    <Transition name="player-search-panel">
+      <PlayerSearchPanel
+        v-if="playerSearchOpen"
+        ref="playerSearchPanel"
+        :query="headerSearchQuery"
+        :insert-available="editorReady"
+        :style="playerSearchPanelStyle"
+        @close="closePlayerSearch"
+        @insert="insertPlayerRaw"
+        @focus-query="focusHeaderSearch"
+      />
+    </Transition>
+
     <main
       ref="workspaceElement"
       class="workspace"
       :class="{ 'is-resizing': layoutResizing }"
       aria-label="BBCode 编辑工作区"
-      :aria-hidden="mobileTemplateDrawerOpen || playerSearchOpen"
-      :inert="mobileTemplateDrawerOpen || playerSearchOpen"
+      :aria-hidden="mobileTemplateDrawerOpen"
+      :inert="mobileTemplateDrawerOpen"
       :style="{
         '--template-width': `${templateColumnWidth}px`,
         '--editor-width': `${editorWidth}%`,
@@ -1361,15 +1433,6 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
     </main>
 
     <HelpPanel id="help-panel" :open="helpOpen" @close="closeHelp" />
-
-    <PlayerSearchPage
-      v-if="playerSearchOpen"
-      ref="playerSearchPage"
-      :initial-query="playerSearchInitialQuery"
-      :insert-available="editorReady"
-      @close="closePlayerSearch"
-      @insert="insertPlayerRaw"
-    />
 
     <Transition name="theme-popover">
       <section
