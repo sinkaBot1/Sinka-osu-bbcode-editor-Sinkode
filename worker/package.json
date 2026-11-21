@@ -1,0 +1,15 @@
+{
+  "name": "sinkode-osu-bbcode-worker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test",
+    "check": "node --check src/lib.js && node --check src/index.js"
+  },
+  "devDependencies": {
+    "wrangler": "4.165.0"
+  }
+}
