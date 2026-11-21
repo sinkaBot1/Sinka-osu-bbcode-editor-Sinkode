@@ -10,6 +10,7 @@
 | 了解隐私、数据保存和外部请求 | [项目说明 · 隐私与安全](../README.md#隐私与安全) |
 | 修改解析、诊断或预览行为 | [兼容性说明](compatibility.md)、[测试说明](testing.md) |
 | 修改工作台、主题、图标或字体 | [工作台说明](workbench.md)、[主题与切换动效](theme.md)、[图标规范](ui-icon-system.md)、[编辑器字体](editor-font.md) |
+| 修改玩家搜索页面或 Worker 交互 | [玩家搜索页面](player-search.md) |
 | 新增测试或固定样例 | [测试说明](testing.md) |
 | 查看项目范围与已知限制 | [范围与已知限制](roadmap.md) |
 | 查看协作和安全规则 | [协作规则](../AGENTS.md) |

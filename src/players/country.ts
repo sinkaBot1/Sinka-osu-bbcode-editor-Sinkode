@@ -1,3 +1,5 @@
+import flagCountries from 'flag-icons/country.json'
+
 const COUNTRY_CODE_ALIASES: Readonly<Record<string, string>> = {
   // MAC 是 ISO 3166-1 alpha-3；上游正常返回 alpha-2 的 MO。
   MAC: 'MO',
@@ -9,6 +11,14 @@ const COUNTRY_NAME_OVERRIDES: Readonly<Record<string, string>> = {
   MO: '中国澳门',
   TW: '中国台湾',
 }
+
+// 只给 flag-icons 包内实际存在的旗帜生成类名，避免未知代码显示成空占位。
+// xx 是包内的未知旗帜占位，不属于任何国家/地区，不用于玩家国籍。
+const FLAG_CODES = new Set(
+  flagCountries
+    .filter((country) => country.code !== 'xx')
+    .map((country) => String(country.code).toUpperCase()),
+)
 
 const REGION_NAMES = createRegionNames()
 
@@ -48,4 +58,16 @@ export function getCountryName(value: string | null | undefined): string | null 
   } catch {
     return code
   }
+}
+
+/**
+ * 返回 flag-icons 的展示类名。
+ *
+ * 只使用包内官方 4:3 资源；调用方不得再加滤镜、裁切、旋转、改色或圆角。
+ * 两字母以外的代码没有对应旗帜，返回 null 由界面显示文字。
+ */
+export function getCountryFlagClass(value: string | null | undefined): string | null {
+  const code = normalizeCountryCode(value)
+  if (!code || !/^[A-Z]{2}$/.test(code) || !FLAG_CODES.has(code)) return null
+  return `fi fi-${code.toLowerCase()}`
 }

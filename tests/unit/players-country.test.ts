@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getCountryName, normalizeCountryCode } from '../../src/players'
+import { getCountryFlagClass, getCountryName, normalizeCountryCode } from '../../src/players'
 
 describe('国家/地区名称', () => {
   it('使用内置中文名称', () => {
@@ -39,5 +39,17 @@ describe('国家/地区名称', () => {
     expect(getCountryName('USA')).toBe('USA')
     expect(getCountryName('AA')).toBe('AA')
     expect(getCountryName('ZZ')).toBe('未知地区')
+  })
+
+  it('只为两位代码返回 flag-icons 类名', () => {
+    expect(getCountryFlagClass('US')).toBe('fi fi-us')
+    expect(getCountryFlagClass('MAC')).toBe('fi fi-mo')
+    expect(getCountryFlagClass('UK')).toBe('fi fi-gb')
+    expect(getCountryFlagClass('USA')).toBeNull()
+    expect(getCountryFlagClass('AA')).toBeNull()
+    expect(getCountryFlagClass('XX')).toBeNull()
+    expect(getCountryFlagClass('XK')).toBe('fi fi-xk')
+    expect(getCountryFlagClass(null)).toBeNull()
+    expect(getCountryFlagClass('U1')).toBeNull()
   })
 })
