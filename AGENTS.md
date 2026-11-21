@@ -50,7 +50,7 @@
 - 不关闭、绕过或降级包管理器、证书或签名检查；验证失败时停止并报告。
 - 第三方 GitHub Action 固定到完整提交 SHA。
 - 不引入会收集编辑内容、模板名称或剪贴板的依赖；不向任何服务发送编辑内容、模板名称或剪贴板，包括本项目 Worker。
-- 需要读取 osu! 数据时，前端只请求本项目自有 Worker，不直接请求 osu! API；预览中的远程媒体仍按现有安全策略由浏览器直接加载。Worker 只允许访问 `osu.ppy.sh` 的固定 API 路径，禁止任意 URL 转发。
+- 需要读取 osu! 数据时，前端只请求本项目自有 Worker，不直接请求 osu! API；预览中的远程媒体仍按现有安全策略由浏览器直接加载。Worker 只允许访问 `osu.ppy.sh` 的固定 API 路径（`/api/v2/users/...` 与 `/api/v2/search`），禁止任意 URL 转发，禁止抓取网页 HTML，禁止把 token 发给前端。
 - Worker 与前端只通过 HTTPS 通信；CORS 白名单只允许生产域名和本地开发端口，不使用 `*`。
 - `client_secret` 和 access token 只存在 Worker 环境变量或 Worker 运行时缓存，不进入前端、仓库、日志和错误响应。
 - Worker 不得包含`client_secret`、access token 或完整请求头。
