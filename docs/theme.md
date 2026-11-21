@@ -19,7 +19,8 @@
 
 浮层与表面取色：
 
-- 帮助面板（仪器族）取 `--surface-content`；主题弹层与模板操作菜单（内容族浮层）取 `--surface-overlay`；详情块与输入框取 `--surface-inset`。
+- 帮助面板（仪器族）取 `--surface-content`；主题弹层、玩家搜索面板与模板操作菜单（内容族浮层）取 `--surface-overlay`；详情块与输入框取 `--surface-inset`。
+- 玩家搜索的模式滑块轨道取 `--surface-chrome`，滑块取 `--surface-overlay`；选中文字取 `--color-text`，未选中文字取 `--color-muted`。
 - 辅助文字用 `--color-muted`；需要正文级对比度的强调文字（标签名、代码）用 `--color-accent-text`；强调色图形与焦点环才用 `--color-accent`。
 
 悬停与选中浮层只从 `--control-hover-background`、`--color-divider-strong`、`--color-selection-background` 与 `--editor-active-line`（当前行，12% 中性）四档取；诊断行的选中态用 `color-mix` 从 `--color-danger` 派生 8%，不在组件里另写新色值。
@@ -69,6 +70,8 @@
 | 编辑器行号 | `#6c6a64` | `#faf9f5` | `5.13:1`（Darkode `6.23:1`、Hollowcode `5.30:1`） |
 | 帮助分类文字（未选中） | `#141413` | `#ecebe7`（6% 中性浮层） | `15.45:1` |
 | 帮助分类文字（选中） | `#141413` | `#f5ece6`（`--color-selection-background`） | `15.82:1` |
+| 玩家搜索模式文字（未选中） | `#6c6a64` | `#f5f0e8`（`--surface-chrome`） | `4.77:1` |
+| 玩家搜索模式文字（选中） | `#141413` | `#ffffff`（`--surface-overlay`） | `18.43:1` |
 | 帮助行与主题选项的次级文字（悬停/选中时） | `#141413` | 各浮层底 | 取正文色后不低于 `15.45:1` |
 | 面板级辅助文字（面板面 / 内嵌面 / 浮层面；含帮助面板空状态的 10.5px 微标签与 12px 解释行） | `#6c6a64` | `#faf9f5` / `#faf9f5` / `#ffffff` | `5.13:1` / `5.13:1` / `5.41:1` |
 
