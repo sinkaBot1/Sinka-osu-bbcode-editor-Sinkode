@@ -118,7 +118,7 @@ osu-web 为 AGPL-3.0，本项目为 MIT；只复现可观察行为，不搬运�
 | D-05 | 内容区 400px 滚动上限 | 简介内容包裹层有 `max-height: 400px` 与内部滚动（`page-extra.less`） | 预览保留独立全高滚动，不复制内部滚动限制 | [PreviewPane.vue](../src/preview/PreviewPane.vue) |
 | D-06 | 标签集合裁剪 | 上游标签清单还包含 `left`、`right` 等（`BBCodeFromDB.php`） | 仅支持项目当前标签集合，集合外标签按“未知标签”处理 | [unknown-tag](../tests/fixtures/osu-web/unknown-tag/metadata.json)、[标签注册表测试](../tests/unit/bbcode-registry.test.ts) |
 | D-07 | 外链打开方式 | osu! 站内导航行为 | 外部链接一律新标签页打开并带 `noopener noreferrer` | [顶栏测试](../tests/e2e/header.spec.ts)、[网络隔离测试](../tests/e2e/network-isolation.spec.ts) |
-| D-08 | 保存阶段规范化 | 保存时剥离不匹配引用标记等（`remove_quotes/`） | 本地编辑器与预览不做任何规范化 | `remove_quotes/` 上游样例；本项目无服务器保存步骤 |
+| D-08 | 保存阶段规范化 | 保存时剥离不匹配引用标记等（`remove_quotes/`） | 本地编辑器与预览不做任何规范化 | `remove_quotes/` 上游样例；本项目不包含服务器端保存/回写，Worker 只读取玩家公开主页 |
 | D-09 | imagemap 热区可见性 | 锁定基准把 `x y w h` 解释为百分比，热区输出为绝对定位元素且默认不可见 | 预览让实际可点击热区显示粉色 50% 透明背景和粉色边框，点击由热区自身负责，保证“看到的位置”等于“点击的位置” | [imagemap-basic](../tests/fixtures/osu-web/imagemap-basic/metadata.json)、[预览测试](../tests/e2e/preview.spec.ts) |
 | D-10 | 预览字体 | `Inter, sans-serif`，14px 正文与行高 1.5（§5 第 15 条） | 已对齐，见 §6.2 | [字体测量测试](../tests/e2e/font-size-measure.spec.ts)、[heading-basic](../tests/fixtures/osu-web/heading-basic/metadata.json) |
 | D-11 | 媒体默认对齐 | 媒体按内容流默认左对齐（`audio-basic`、`youtube-id-forms`）；YouTube 嵌入为行内块、最宽 `425px`（`resources/css/utilities.less`） | `[audio]` 播放条与 YouTube iframe 默认左对齐；YouTube 为行内块、`16:9`、最宽 `425px`；图片按内容区规则显示 | [预览测试](../tests/e2e/preview.spec.ts)、[audio-basic](../tests/fixtures/osu-web/audio-basic/metadata.json)、[youtube-id-forms](../tests/fixtures/osu-web/youtube-id-forms/metadata.json) |
