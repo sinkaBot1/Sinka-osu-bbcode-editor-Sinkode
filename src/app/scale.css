@@ -33,10 +33,6 @@
   --r-overlay: 10px;
   --r-card: 12px;
 
-  /* 斜切母题：只用于状态指示与节奏线，不用于容器 */
-  --skew-state: -14deg;
-  --skew-rhythm: -12deg;
-
   /* 控件高度 */
   --control-xs: 24px;
   --control-sm: 28px;

@@ -137,7 +137,7 @@ test.describe('BBCode 参考面板', () => {
     expect(detail.copyBorder).toBe('0px')
   })
 
-  // 空状态规格：“斜切短线 + 微标签 + 一句解释”，左对齐、无图标、
+  // 空状态规格：“短线 + 微标签 + 一句解释”，左对齐、无图标、
   // 无动作按钮、无描边。这里锁住可被数值验证的那几项。
   test('搜索无结果时按空状态规格渲染', async ({ page }) => {
     await page.getByRole('button', { name: '打开帮助', exact: true }).click()
@@ -161,7 +161,6 @@ test.describe('BBCode 参考面板', () => {
         breaks: element.querySelectorAll('br').length,
         markWidth: markStyle.width,
         markHeight: markStyle.height,
-        markTransform: markStyle.transform,
         markLeft: mark.getBoundingClientRect().left,
         titleLeft: title.getBoundingClientRect().left,
         titleSize: getComputedStyle(title).fontSize,
@@ -180,11 +179,9 @@ test.describe('BBCode 参考面板', () => {
     expect(spec.breaks).toBe(0)
     expect(spec.border).toBe('0px')
     expect(spec.background).toBe('rgba(0, 0, 0, 0)')
-    // 斜切短线是 24×2 的节奏线：skewX(-12deg) 在计算值里是矩阵的 c = tan(-12°)
+    // 短线是 24×2 的节奏线
     expect(spec.markWidth).toBe('24px')
     expect(spec.markHeight).toBe('2px')
-    const matrix = spec.markTransform.slice(spec.markTransform.indexOf('(') + 1, -1).split(',')
-    expect(Number.parseFloat(matrix[2])).toBeCloseTo(-Math.tan((12 * Math.PI) / 180), 2)
     // 左对齐：标记线与微标签共用同一阅读起点
     expect(spec.titleLeft).toBeCloseTo(spec.markLeft, 0)
     // 微标签 10.5px/600/0.2em，解释行 12px，并给出可执行的下一步

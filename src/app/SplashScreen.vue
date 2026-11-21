@@ -45,7 +45,7 @@ onUnmounted(() => {
   >
     <div class="splash-bg" aria-hidden="true"></div>
 
-    <!-- 三条平行四边形色带 -->
+    <!-- 三条色带 -->
     <div class="splash-strips" aria-hidden="true">
       <div class="splash-strip splash-strip-main"></div>
       <div class="splash-strip splash-strip-accent"></div>

@@ -508,7 +508,7 @@ button {
   opacity: 0;
   transform: translateY(-24px);
 }
-/* 开合把手：贴在顶栏右下角的梯形签（斜切母题落点三）。
+/* 开合把手：贴在顶栏右下角的矩形签。
    命中区保持 44 高，可见部分只有顶部 17px；面板头右侧为此预留 70px（46 足迹 + 16 右距 + 8 间距）。 */
 .header-toggle {
   position: absolute;
@@ -526,18 +526,16 @@ button {
   background: transparent;
   cursor: pointer;
 }
-/* 两层叠出 1px 描边：底层是描边色，上层是同一梯形向内收 1px 的面色。
+/* 两层叠出 1px 描边：底层是描边色，上层是同一矩形向内收 1px 的面色。
    只画左/右/下三边，顶边由顶栏本身的结构线承担。
    签面单独用一个 span 承载，图标排在它后面，绘制顺序天然在签面之上，不需要 z-index。 */
 .header-toggle-tab,
-.header-toggle-tab::before,
-.header-toggle-tab::after {
+.header-toggle-tab::before {
   position: absolute;
   top: 0;
   left: 0;
   width: 46px;
   height: 17px;
-  clip-path: polygon(7px 0, 100% 0, 100% 100%, 0 100%);
 }
 .header-toggle-tab::before,
 .header-toggle-tab::after {
@@ -547,8 +545,9 @@ button {
   background: var(--color-border);
 }
 .header-toggle-tab::after {
+  position: absolute;
+  inset: 0 1px 1px;
   background: var(--surface-chrome);
-  clip-path: polygon(7px 0, 100% 0, calc(100% - 1px) calc(100% - 1px), 1px calc(100% - 1px));
 }
 .header-toggle svg {
   position: relative;
@@ -1076,7 +1075,7 @@ h2 {
   margin-block-end: 0;
 }
 /* 模板行：内容行高度 34、圆角 8；选中态是强调浮层 + 2px 圆头竖条，
-   与仪器族的 3px 斜切竖条是有意的差异。 */
+   与仪器族的 3px 竖条是有意的差异。 */
 .template-row {
   position: relative;
   display: grid;
@@ -1751,7 +1750,7 @@ h2 {
   background: var(--shell-inset-background);
 }
 /* 工具栏与编辑正文共用同一块 --surface-inset：不画下描边与独立底色，
-   分隔交给 1×16 斜线；36×36 按钮加上下各 4px 正好落在 --toolbar-h 44 里。 */
+   分隔交给 1×16 竖线；36×36 按钮加上下各 4px 正好落在 --toolbar-h 44 里。 */
 .editor-toolbar-shell {
   position: relative;
   flex: 0 0 auto;
@@ -1791,7 +1790,6 @@ h2 {
   height: 16px;
   margin: 0 var(--space-3);
   background: var(--line-structure);
-  transform: skewX(var(--skew-rhythm));
 }
 .editor-toolbar-button {
   position: relative;
@@ -2695,8 +2693,7 @@ h2 {
   cursor: pointer;
   transition: background var(--dur-1) ease;
 }
-/* 选中指示条是内容族的圆头竖条：2px + 胶囊半径，与模板行同源。
-   斜切条只留在帮助面板行。 */
+/* 选中指示条是内容族的圆头竖条：2px + 胶囊半径，与模板行同源。 */
 .theme-option::before {
   position: absolute;
   inset: var(--space-2) auto var(--space-2) 0;
@@ -3255,7 +3252,7 @@ h2 {
   list-style: none;
 }
 
-/* 行高 38、无行间描边；选中是强调浮层 + 3px 斜切竖条 */
+/* 行高 38、无行间描边；选中是强调浮层 + 3px 竖条 */
 .help-panel-entry {
   position: relative;
   display: grid;
@@ -3278,7 +3275,6 @@ h2 {
   inset: var(--space-2) auto var(--space-2) 0;
   width: 3px;
   background: transparent;
-  transform: skewX(var(--skew-state));
   content: '';
 }
 
@@ -3345,7 +3341,7 @@ h2 {
   transition-duration: var(--dur-3);
 }
 
-/* 空状态：仪器族——斜切节奏线 + 微标签 + 一句可执行解释。
+/* 空状态：仪器族——节奏线 + 微标签 + 一句可执行解释。
    不放图标、不放动作按钮、不画描边，零新增色值；左对齐与列表共用同一阅读起点。 */
 .help-panel-empty {
   display: grid;
@@ -3354,13 +3350,12 @@ h2 {
   padding: var(--space-8) var(--space-4) var(--space-6);
 }
 
-/* 斜切标记：24×2 的节奏线，把斜切母题收成一处静态信号，不占图标尺寸档。
+/* 空状态标记：24×2 的节奏线，不占图标尺寸档。
    颜色取节奏线令牌（16% 中性），不用结构线——结构线在空状态里读不出来。 */
 .help-panel-empty-mark {
   width: var(--space-8);
   height: var(--space-1);
   background: var(--line-rhythm);
-  transform: skewX(var(--skew-rhythm));
 }
 
 .help-panel-empty-title {
