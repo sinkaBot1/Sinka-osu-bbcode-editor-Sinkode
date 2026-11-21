@@ -1,1 +1,6 @@
+export * from './api'
 export * from './country'
+export * from './input'
+export { default as PlayerAvatar } from './PlayerAvatar.vue'
+export { default as PlayerCountry } from './PlayerCountry.vue'
+export { default as PlayerSearchPage } from './PlayerSearchPage.vue'

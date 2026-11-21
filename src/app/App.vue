@@ -58,6 +58,7 @@ import {
   useWorkspaceStore,
 } from '../templates'
 import { HelpPanel } from '../help'
+import { PlayerSearchPage } from '../players'
 import { THEMES } from '../templates/storage/types'
 import SplashScreen from './SplashScreen.vue'
 
@@ -79,6 +80,12 @@ const headerOpen = ref(true)
 // 文本输入框在浏览器里始终匹配 :focus-visible（鼠标点击也算），
 // 因此用指针按下来区分聚焦方式：鼠标点击只换描边色，键盘聚焦才加焦点环。
 const playerSearchPointerFocus = ref(false)
+const headerSearchElement = ref<HTMLInputElement | null>(null)
+const headerSearchQuery = ref('')
+const playerSearchInitialQuery = ref('')
+const playerSearchOpen = ref(false)
+const playerSearchPage = ref<{ focusSearch: () => void } | null>(null)
+const editorReady = ref(false)
 const themeDialogOpen = ref(false)
 const themeButtonElement = ref<HTMLButtonElement | null>(null)
 const themePopoverElement = ref<HTMLElement | null>(null)
@@ -707,6 +714,7 @@ function updateThemePopoverPlacement() {
 }
 
 function openThemePicker() {
+  if (playerSearchOpen.value) closePlayerSearch(false)
   themeDialogOpen.value = true
   void nextTick(() => {
     updateThemePopoverPlacement()
@@ -731,8 +739,33 @@ function toggleThemePicker() {
   else openThemePicker()
 }
 
+function openPlayerSearch() {
+  if (themeDialogOpen.value) closeThemePicker(false)
+  if (helpOpen.value) closeHelp(false)
+  if (playerSearchOpen.value) {
+    playerSearchPage.value?.focusSearch()
+    return
+  }
+  playerSearchInitialQuery.value = headerSearchQuery.value
+  playerSearchOpen.value = true
+}
+
+function closePlayerSearch(restoreFocus = true) {
+  playerSearchOpen.value = false
+  if (restoreFocus) {
+    requestAnimationFrame(() => headerSearchElement.value?.focus())
+  }
+}
+
+function insertPlayerRaw(source: string) {
+  if (!editorView || !source) return
+  // 只替换当前选区：没有选区时插入到光标处，绝不整篇覆盖草稿。
+  editorView.dispatch(editorView.state.replaceSelection(source))
+}
+
 function openHelp() {
   if (themeDialogOpen.value) closeThemePicker(false)
+  if (playerSearchOpen.value) closePlayerSearch(false)
   helpOpen.value = true
 }
 
@@ -891,6 +924,7 @@ onMounted(async () => {
     state: createEditorStateFor(activeTemplate?.content ?? ''),
     parent: editorHost.value,
   })
+  editorReady.value = true
   // 若恢复的开关在编辑器创建前已经测量出目标行，这里补一次高亮；
   // 首次开启按规则只应用高亮、不自动滚动。
   if (workspace.indicatorEnabled && indicatorLine.value !== null) {
@@ -918,6 +952,7 @@ onUnmounted(() => {
   previewScheduler.dispose()
   workspace.dispose()
   editorView?.destroy()
+  editorReady.value = false
 })
 
 function focusDiagnosticLine(item: (typeof diagnostics.value)[number]) {
@@ -940,6 +975,7 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
     :style="{
       '--header-expanded-height': `${expandedHeaderHeight}px`,
       '--help-top': headerOpen ? `${expandedHeaderHeight}px` : '0px',
+      '--player-search-top': headerOpen ? `${expandedHeaderHeight}px` : '0px',
     }"
   >
     <div
@@ -973,16 +1009,23 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
           <div class="header-search" role="search" aria-label="玩家搜索">
             <Search :size="16" :stroke-width="2" aria-hidden="true" />
             <input
+              ref="headerSearchElement"
+              v-model="headerSearchQuery"
               type="search"
               name="player-search"
               placeholder="搜索玩家 ID 或用户名"
               aria-label="搜索玩家 ID、用户名或主页链接"
+              aria-haspopup="dialog"
+              aria-controls="player-search-page"
+              :aria-expanded="playerSearchOpen"
               maxlength="100"
               autocomplete="off"
               spellcheck="false"
               :class="{ 'is-pointer-focus': playerSearchPointerFocus }"
               @pointerdown="playerSearchPointerFocus = true"
               @blur="playerSearchPointerFocus = false"
+              @click="openPlayerSearch"
+              @keydown.enter.prevent="openPlayerSearch"
             />
           </div>
           <nav class="app-header-actions" aria-label="工作台入口">
@@ -1046,8 +1089,8 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
       class="workspace"
       :class="{ 'is-resizing': layoutResizing }"
       aria-label="BBCode 编辑工作区"
-      :aria-hidden="mobileTemplateDrawerOpen"
-      :inert="mobileTemplateDrawerOpen"
+      :aria-hidden="mobileTemplateDrawerOpen || playerSearchOpen"
+      :inert="mobileTemplateDrawerOpen || playerSearchOpen"
       :style="{
         '--template-width': `${templateColumnWidth}px`,
         '--editor-width': `${editorWidth}%`,
@@ -1318,6 +1361,15 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
     </main>
 
     <HelpPanel id="help-panel" :open="helpOpen" @close="closeHelp" />
+
+    <PlayerSearchPage
+      v-if="playerSearchOpen"
+      ref="playerSearchPage"
+      :initial-query="playerSearchInitialQuery"
+      :insert-available="editorReady"
+      @close="closePlayerSearch"
+      @insert="insertPlayerRaw"
+    />
 
     <Transition name="theme-popover">
       <section

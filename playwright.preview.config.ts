@@ -15,5 +15,8 @@ export default defineConfig({
     url: 'http://127.0.0.1:4174',
     reuseExistingServer: process.env.E2E_PREVIEW_REUSE === '1',
     timeout: 180_000,
+    env: {
+      VITE_PLAYER_WORKER_ORIGIN: 'http://127.0.0.1:4174',
+    },
   },
 })
