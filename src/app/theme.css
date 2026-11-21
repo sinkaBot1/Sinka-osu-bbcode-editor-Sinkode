@@ -649,7 +649,8 @@ h2 {
   mask-image: url('./assets/sinkode-wordmark.png');
 }
 /* 顶栏玩家搜索框：宽度基准写死 80%，品牌与动作区占位后自动收缩，窄屏整块隐藏。
-   输入框属“浮层轮廓”一类：静止是结构线，:focus 转强调色；焦点环只在键盘聚焦时出现。 */
+   输入框属“浮层轮廓”一类：静止是结构线；指针聚焦只把描边转成强调色，
+   键盘聚焦时描边回到结构线并只加 2px 焦点环，两种提示不叠加。 */
 .header-search {
   position: relative;
   display: flex;
@@ -687,6 +688,7 @@ h2 {
 /* 文本输入框在浏览器里始终匹配 :focus-visible，鼠标点击也会显示焦点环；
    指针按下的聚焦改用组件状态标记，只有键盘聚焦才补 2px 焦点环。 */
 .header-search input:focus:not(.is-pointer-focus) {
+  border-color: var(--line-structure);
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -1310,8 +1312,8 @@ h2 {
   gap: var(--space-2);
   padding: var(--space-2) var(--space-1) var(--space-3);
 }
-/* 输入框属“浮层轮廓”一类：静止是结构线，:focus 才转强调色并加 2px 焦点环。
-   用 :focus 而不是 :focus-visible——文本输入框获得焦点就该看得见。 */
+/* 输入框属“浮层轮廓”一类：静止是结构线，获得焦点只加 2px 焦点环，
+   描边保持结构线。用 :focus 而不是 :focus-visible——文本输入框获得焦点就该看得见。 */
 .template-rename input {
   min-width: 0;
   min-height: var(--control-md);
@@ -1323,7 +1325,6 @@ h2 {
   font-size: var(--text-base);
 }
 .template-rename input:focus {
-  border-color: var(--color-accent);
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -3155,8 +3156,8 @@ h2 {
   pointer-events: none;
 }
 
-/* 输入框属“浮层轮廓”一类：静止是结构线，获得焦点才转强调色并加 2px 焦点环，
-   与模板重命名输入框一致。 */
+/* 输入框属“浮层轮廓”一类：静止是结构线，获得焦点只加 2px 焦点环，
+   描边保持结构线，避免强调色描边与焦点环叠成双层框。 */
 .help-panel-search input {
   width: 100%;
   min-height: var(--control-md);
@@ -3174,44 +3175,14 @@ h2 {
 }
 
 .help-panel-search input:focus {
-  border-color: var(--color-accent);
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
+/* 分类滑块与玩家搜索模式共用同一套分段样式，见文件末尾的分组规则；
+   这里只补工具栏内的上间距。 */
 .help-panel-filters {
-  display: flex;
-  gap: var(--space-2);
   margin-top: var(--space-4);
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-
-/* 分类是胶囊：静止就是带中性浮层底的已成形控件，选中换成强调浮层。
-   文字统一取正文色——次级色在中性底上只有 3.89–4.53:1，压不过 4.5:1；
-   选中态靠浮层色相与 600 字重两处区分，不靠颜色单独表达。 */
-.help-panel-filter {
-  min-height: var(--control-xs);
-  padding: 0 var(--space-4);
-  border: 0;
-  border-radius: var(--radius-pill);
-  color: var(--color-text);
-  background: var(--state-hover);
-  font-size: var(--text-xs);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color var(--dur-1) ease;
-}
-
-/* 胶囊静止已有一档底色，悬停与按下同取 16% 中性浮层（浮层阶梯的最上一档） */
-.help-panel-filter:hover {
-  background: var(--state-press);
-}
-
-.help-panel-filter.is-active,
-.help-panel-filter.is-active:hover {
-  background: var(--state-selected);
-  font-weight: 600;
 }
 
 .help-panel-scroll {
@@ -3618,10 +3589,11 @@ h2 {
   padding: 0 0 var(--space-4);
 }
 
-/* 三种模式共用一条分段滑块：轨道沉在面板下，滑块是唯一的高亮块。
+/* 帮助分类与玩家搜索模式共用一条分段滑块：轨道沉在面板下，滑块是唯一的高亮块。
    未选中项用次级文字色，选中项升到正文色；滑块位移由组件测量，
-   轨道取应用底色而不是输入框的内嵌面，避免和顶栏搜索框混成一块。 */
-.player-search-modes {
+   轨道取应用底色而不是输入框的内嵌面，避免和搜索框混成一块。 */
+.player-search-modes,
+.help-panel-filters {
   position: relative;
   display: inline-flex;
   flex: 0 1 auto;
@@ -3639,7 +3611,8 @@ h2 {
   scrollbar-width: thin;
 }
 
-.player-search-mode-thumb {
+.player-search-mode-thumb,
+.help-panel-filter-thumb {
   position: absolute;
   top: var(--space-1);
   bottom: var(--space-1);
@@ -3655,11 +3628,13 @@ h2 {
     opacity var(--dur-1) ease;
 }
 
-.player-search-mode-thumb.is-ready {
+.player-search-mode-thumb.is-ready,
+.help-panel-filter-thumb.is-ready {
   opacity: 1;
 }
 
-.player-search-mode {
+.player-search-mode,
+.help-panel-filter {
   position: relative;
   flex: 0 0 auto;
   min-height: var(--control-xs);
@@ -3675,24 +3650,30 @@ h2 {
   transition: color var(--dur-1) ease;
 }
 
-.player-search-mode:hover {
+.player-search-mode:hover,
+.help-panel-filter:hover {
   color: var(--color-text);
 }
 
 .player-search-mode.is-active,
-.player-search-mode.is-active:hover {
+.player-search-mode.is-active:hover,
+.help-panel-filter.is-active,
+.help-panel-filter.is-active:hover {
   color: var(--color-text);
   font-weight: 600;
 }
 
 /* 焦点环内缩到滑块内部，避免被轨道的滚动边界裁掉。 */
-.player-search-mode:focus-visible {
+.player-search-mode:focus-visible,
+.help-panel-filter:focus-visible {
   outline-offset: calc(var(--space-1) * -1);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .player-search-mode,
-  .player-search-mode-thumb {
+  .help-panel-filter,
+  .player-search-mode-thumb,
+  .help-panel-filter-thumb {
     transition: none;
   }
 }

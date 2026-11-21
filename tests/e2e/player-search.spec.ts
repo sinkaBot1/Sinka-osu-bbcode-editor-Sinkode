@@ -151,21 +151,28 @@ test('指针切换模式后搜索框不显示键盘焦点环，键盘回到搜�
   const outline = () =>
     input.evaluate((element) => {
       const style = getComputedStyle(element)
-      return { style: style.outlineStyle, width: style.outlineWidth }
+      return {
+        style: style.outlineStyle,
+        width: style.outlineWidth,
+        color: style.outlineColor,
+        border: style.borderTopColor,
+      }
     })
 
   // 点击模式页签是指针操作，焦点交还搜索框后只保留描边，不应出现 2px 焦点环。
   await dialog.getByRole('tab', { name: '玩家 ID' }).click()
   await expect(input).toBeFocused()
-  expect((await outline()).style).not.toBe('solid')
+  const pointerOutline = await outline()
+  expect(pointerOutline.style).not.toBe('solid')
 
-  // 键盘离开再回到搜索框时，焦点环必须出现。
+  // 键盘离开再回到搜索框时，焦点环必须出现；描边回到结构线，避免叠成双层框。
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Tab')
   await expect(input).toBeFocused()
   const keyboardOutline = await outline()
   expect(keyboardOutline.style).toBe('solid')
   expect(keyboardOutline.width).toBe('2px')
+  expect(keyboardOutline.border).not.toBe(keyboardOutline.color)
 })
 
 test('玩家搜索面板完整呈现子集数据、分页、国旗、复制与插入', async ({ page, context }) => {

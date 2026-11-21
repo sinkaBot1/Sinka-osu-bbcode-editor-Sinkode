@@ -41,7 +41,75 @@ test.describe('BBCode 参考面板', () => {
     await expect(page.locator('.cm-content').textContent()).resolves.toBe(editorSourceBefore)
   })
 
-  // 帮助面板规格：头部 56 并吸收说明、分类胶囊、行 38 不画线、
+  test('分类共用一个滑块，搜索框只显示一层焦点环', async ({ page }) => {
+    await page.getByRole('button', { name: '打开帮助', exact: true }).click()
+    const panel = page.getByRole('dialog', { name: 'BBCode 参考' })
+
+    const readGeometry = () =>
+      panel.evaluate((element) => {
+        const track = element.querySelector<HTMLElement>('.help-panel-filters')!
+        const thumb = element.querySelector<HTMLElement>('.help-panel-filter-thumb')!
+        const active = element.querySelector<HTMLElement>('.help-panel-filter.is-active')!
+        const inactive = element.querySelector<HTMLElement>('.help-panel-filter:not(.is-active)')!
+        const input = element.querySelector<HTMLInputElement>('.help-panel-search input')!
+        const trackRect = track.getBoundingClientRect()
+        const thumbRect = thumb.getBoundingClientRect()
+        const activeRect = active.getBoundingClientRect()
+        const inputStyle = getComputedStyle(input)
+
+        return {
+          trackBackground: getComputedStyle(track).backgroundColor,
+          inputBackground: getComputedStyle(input).backgroundColor,
+          thumbOpacity: getComputedStyle(thumb).opacity,
+          thumbOffset: thumbRect.left - trackRect.left,
+          thumbWidth: thumbRect.width,
+          activeOffset: activeRect.left - trackRect.left,
+          activeWidth: activeRect.width,
+          activeColor: getComputedStyle(active).color,
+          inactiveColor: getComputedStyle(inactive).color,
+          ring: {
+            style: inputStyle.outlineStyle,
+            width: inputStyle.outlineWidth,
+            color: inputStyle.outlineColor,
+            border: inputStyle.borderTopColor,
+          },
+        }
+      })
+
+    await expect.poll(async () => (await readGeometry()).thumbOpacity).toBe('1')
+    await expect
+      .poll(async () => {
+        const geometry = await readGeometry()
+        return (
+          Math.abs(geometry.thumbOffset - geometry.activeOffset) +
+          Math.abs(geometry.thumbWidth - geometry.activeWidth)
+        )
+      })
+      .toBeLessThanOrEqual(2)
+    const initial = await readGeometry()
+    expect(initial.trackBackground).not.toBe(initial.inputBackground)
+    expect(initial.activeColor).not.toBe(initial.inactiveColor)
+    // 打开面板时搜索框自动聚焦：只保留描边和一层 2px 焦点环，不叠第二层强调色边框。
+    expect(initial.ring.style).toBe('solid')
+    expect(initial.ring.width).toBe('2px')
+    expect(initial.ring.border).not.toBe(initial.ring.color)
+
+    const structureTab = panel.getByRole('tab', { name: '结构', exact: true })
+    await structureTab.click()
+    await expect(structureTab).toHaveAttribute('aria-selected', 'true')
+    await expect
+      .poll(async () => {
+        const geometry = await readGeometry()
+        return (
+          Math.abs(geometry.thumbOffset - geometry.activeOffset) +
+          Math.abs(geometry.thumbWidth - geometry.activeWidth)
+        )
+      })
+      .toBeLessThanOrEqual(2)
+    await expect(panel.locator('#help-entry-code')).toContainText('[code]')
+  })
+
+  // 帮助面板规格：头部 56 并吸收说明、分类滑块、行 38 不画线、
   // 详情内嵌面、微标签取阶梯值。这里锁住可被数值验证的那几项。
   test('头部、分类、行与详情按仪器族浮层规格渲染', async ({ page }) => {
     await page.getByRole('button', { name: '打开帮助', exact: true }).click()
