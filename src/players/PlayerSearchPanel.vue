@@ -711,7 +711,6 @@ function errorText(error: unknown, context: 'search' | 'profile') {
             仅显示前 100 条，请输入更完整的关键词
           </span>
           <span class="player-search-summary-cached">
-            {{ searchResult.cached ? '缓存' : '实时' }}
           </span>
           <span v-if="searchResult.total > 100" class="player-search-summary-count">
             已显示 {{ users.length }} / {{ visibleTotal }}
@@ -721,7 +720,7 @@ function errorText(error: unknown, context: 'search' | 'profile') {
         <div v-if="searchStatus === 'loading'" class="player-search-state" role="status">
           <span class="player-search-state-mark" aria-hidden="true"></span>
           <p class="player-search-state-title">搜索中…</p>
-          <p class="player-search-state-text">正在向 Worker 请求候选，请稍候。</p>
+          <p class="player-search-state-text">请稍候。</p>
         </div>
 
         <div v-else-if="searchStatus === 'error'" class="player-search-state is-error" role="alert">
@@ -867,7 +866,7 @@ function errorText(error: unknown, context: 'search' | 'profile') {
               <p class="player-profile-meta">
                 <span class="player-profile-id">#{{ profile.id }}</span>
                 <PlayerCountry v-if="selectedUser" :code="selectedUser.country_code" />
-                <span v-if="profile.cached" class="player-profile-cached">缓存</span>
+                <span v-if="profile.cached" class="player-profile-cached"></span>
               </p>
             </div>
             <div v-if="profile.raw" class="player-profile-actions">
@@ -919,7 +918,6 @@ function errorText(error: unknown, context: 'search' | 'profile') {
                 <strong class="player-search-number">{{ lineCount }}</strong>
               </span>
               <span class="player-profile-cache-state">
-                {{ profile.cached ? '来自 Worker 缓存' : '本次从 osu! 读取' }}
               </span>
             </p>
             <PlayerProfileViewer :raw="profile.raw" />

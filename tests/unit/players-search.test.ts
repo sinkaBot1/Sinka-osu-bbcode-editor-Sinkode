@@ -126,7 +126,6 @@ describe('玩家搜索面板', () => {
     expect(wrapper.find('.player-search-summary').text()).toMatch(/第\s*1\s*\/\s*13\s*页/)
     expect(wrapper.find('.player-search-summary').text()).toContain('308')
     expect(wrapper.find('.player-search-summary').text()).toContain('仅显示前 100 条')
-    expect(wrapper.find('.player-search-summary').text()).toContain('缓存')
     expect(wrapper.find('.player-search-page-number.is-active').text()).toBe('1')
     expect(wrapper.find('.player-search-page-number.is-active').attributes('aria-current')).toBe(
       'page',
@@ -198,7 +197,6 @@ describe('玩家搜索面板', () => {
     expect(wrapper.find('.player-profile-source .cm-lineNumbers').exists()).toBe(true)
     expect(wrapper.get('.player-profile-stats').text()).toContain('字符数 12')
     expect(wrapper.get('.player-profile-stats').text()).toContain('行数 1')
-    expect(wrapper.get('.player-profile-stats').text()).toContain('本次从 osu! 读取')
     expect(wrapper.get('.player-profile-preview-scroll .preview-content strong').text()).toBe(
       'hello',
     )

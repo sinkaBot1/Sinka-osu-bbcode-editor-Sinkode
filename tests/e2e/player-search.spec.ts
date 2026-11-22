@@ -541,7 +541,6 @@ test('玩家搜索面板完整呈现子集数据、分页、国旗、复制与�
   await expect(summary).toContainText('第 1 / 13 页')
   await expect(summary).toContainText('共 308 条')
   await expect(summary).toContainText('仅显示前 100 条')
-  await expect(summary).toContainText('实时')
   await expect(summary).toContainText('已显示 20 / 100')
 
   const pager = dialog.locator('.player-search-pagination')
@@ -599,8 +598,6 @@ test('玩家搜索面板完整呈现子集数据、分页、国旗、复制与�
   await expect(profile.locator('.preview-indicator')).toHaveCount(0)
   await expect(profile.locator('.player-profile-stats')).toContainText('字符数 37')
   await expect(profile.locator('.player-profile-stats')).toContainText('行数 1')
-  await expect(profile.locator('.player-profile-stats')).toContainText('本次从 osu! 读取')
-
   await profile.getByRole('button', { name: '复制原文' }).click()
   await expect(profile.getByRole('button', { name: '已复制' })).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(raw)
@@ -741,7 +738,6 @@ test('玩家 ID 与主页链接模式直接精确读取，非法输入不发请�
   await input.press('Enter')
   await expect(dialog.locator('.player-profile-id')).toHaveText('#124493')
   await expect(dialog.locator('.player-profile-source .cm-content')).toHaveText('[b]124493[/b]')
-  await expect(dialog.locator('.player-profile-stats')).toContainText('来自 Worker 缓存')
   expect(exactIds).toEqual(['124493'])
 
   await dialog.getByRole('tab', { name: '主页链接' }).click()
