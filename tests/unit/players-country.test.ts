@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { getCountryFlagClass, getCountryName, normalizeCountryCode } from '../../src/players'
+import {
+  getCountryFlagClass,
+  getCountryFlagLabel,
+  getCountryName,
+  normalizeCountryCode,
+} from '../../src/players'
 
 describe('国家/地区名称', () => {
   it('使用内置中文名称', () => {
@@ -43,7 +48,7 @@ describe('国家/地区名称', () => {
 
   it('只为两位代码返回 flag-icons 类名', () => {
     expect(getCountryFlagClass('US')).toBe('fi fi-us')
-    expect(getCountryFlagClass('MAC')).toBe('fi fi-mo')
+    expect(getCountryFlagClass('MAC')).toBe('fi fi-cn')
     expect(getCountryFlagClass('UK')).toBe('fi fi-gb')
     expect(getCountryFlagClass('USA')).toBeNull()
     expect(getCountryFlagClass('AA')).toBeNull()
@@ -51,5 +56,22 @@ describe('国家/地区名称', () => {
     expect(getCountryFlagClass('XK')).toBe('fi fi-xk')
     expect(getCountryFlagClass(null)).toBeNull()
     expect(getCountryFlagClass('U1')).toBeNull()
+  })
+
+  it('HK、MO、TW 使用中国国旗', () => {
+    expect(getCountryFlagClass('HK')).toBe('fi fi-cn')
+    expect(getCountryFlagClass('MO')).toBe('fi fi-cn')
+    expect(getCountryFlagClass('TW')).toBe('fi fi-cn')
+    expect(getCountryFlagClass('MAC')).toBe('fi fi-cn')
+  })
+
+  it('旗帜无障碍名称与显示的旗帜一致', () => {
+    expect(getCountryFlagLabel('US')).toBe('美国旗帜')
+    expect(getCountryFlagLabel('CN')).toBe('中国国旗')
+    expect(getCountryFlagLabel('HK')).toBe('中国国旗')
+    expect(getCountryFlagLabel('MO')).toBe('中国国旗')
+    expect(getCountryFlagLabel('TW')).toBe('中国国旗')
+    expect(getCountryFlagLabel(null)).toBeNull()
+    expect(getCountryFlagLabel('USA')).toBeNull()
   })
 })

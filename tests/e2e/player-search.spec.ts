@@ -302,15 +302,15 @@ test('玩家搜索面板完整呈现子集数据、分页、国旗、复制与�
   expect(Math.abs(banner.countryLeft - banner.nameLeft)).toBeLessThanOrEqual(1)
 
   const countryCases = [
-    { index: 1, code: 'hk', name: '中国香港' },
-    { index: 2, code: 'mo', name: '中国澳门' },
-    { index: 3, code: 'tw', name: '中国台湾' },
+    { index: 1, code: 'cn', name: '中国香港' },
+    { index: 2, code: 'cn', name: '中国澳门' },
+    { index: 3, code: 'cn', name: '中国台湾' },
   ]
   for (const item of countryCases) {
     const row = dialog.locator('.player-result').nth(item.index)
     const flag = row.locator(`.player-flag.fi-${item.code}`)
     await expect(flag).toBeVisible()
-    await expect(flag).toHaveAttribute('aria-label', `${item.name}旗帜`)
+    await expect(flag).toHaveAttribute('aria-label', '中国国旗')
     await expect(row.locator('.player-result-country')).toHaveText(item.name)
     const geometry = await flag.evaluate((element) => {
       const rect = element.getBoundingClientRect()

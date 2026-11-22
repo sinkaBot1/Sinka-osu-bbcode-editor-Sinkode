@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { getCountryFlagClass, getCountryName } from './country'
+import { getCountryFlagClass, getCountryFlagLabel, getCountryName } from './country'
 
 const props = defineProps<{ code: string | null }>()
 
 const name = computed(() => getCountryName(props.code))
 const flagClass = computed(() => getCountryFlagClass(props.code))
+const flagLabel = computed(() => getCountryFlagLabel(props.code))
 </script>
 
 <template>
@@ -15,7 +16,7 @@ const flagClass = computed(() => getCountryFlagClass(props.code))
       v-if="flagClass && name"
       :class="['player-flag', flagClass]"
       role="img"
-      :aria-label="`${name}旗帜`"
+      :aria-label="flagLabel ?? `${name}旗帜`"
       :title="name"
     ></span>
     <span class="player-country-name" :class="{ 'is-unknown': !name }">

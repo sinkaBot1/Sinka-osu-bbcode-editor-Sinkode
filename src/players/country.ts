@@ -12,6 +12,13 @@ const COUNTRY_NAME_OVERRIDES: Readonly<Record<string, string>> = {
   TW: '中国台湾',
 }
 
+// 三个地区统一展示中国国旗；名称文案仍按上表固定，不随旗帜改变。
+const COUNTRY_FLAG_OVERRIDES: Readonly<Record<string, string>> = {
+  HK: 'CN',
+  MO: 'CN',
+  TW: 'CN',
+}
+
 // 只给 flag-icons 包内实际存在的旗帜生成类名，避免未知代码显示成空占位。
 // xx 是包内的未知旗帜占位，不属于任何国家/地区，不用于玩家国籍。
 const FLAG_CODES = new Set(
@@ -65,9 +72,22 @@ export function getCountryName(value: string | null | undefined): string | null 
  *
  * 只使用包内官方 4:3 资源；调用方不得再加滤镜、裁切、旋转、改色或圆角。
  * 两字母以外的代码没有对应旗帜，返回 null 由界面显示文字。
+ * `HK`、`MO`、`TW` 统一返回中国国旗。
  */
 export function getCountryFlagClass(value: string | null | undefined): string | null {
   const code = normalizeCountryCode(value)
-  if (!code || !/^[A-Z]{2}$/.test(code) || !FLAG_CODES.has(code)) return null
-  return `fi fi-${code.toLowerCase()}`
+  const flagCode = code ? (COUNTRY_FLAG_OVERRIDES[code] ?? code) : null
+  if (!flagCode || !/^[A-Z]{2}$/.test(flagCode) || !FLAG_CODES.has(flagCode)) return null
+  return `fi fi-${flagCode.toLowerCase()}`
+}
+
+/**
+ * 返回旗帜的中文无障碍名称，必须与界面上实际显示的旗帜一致。
+ * 不是旗帜的代码返回 null。
+ */
+export function getCountryFlagLabel(value: string | null | undefined): string | null {
+  const code = normalizeCountryCode(value)
+  if (!code || !getCountryFlagClass(code)) return null
+  const flagCode = COUNTRY_FLAG_OVERRIDES[code] ?? code
+  return flagCode === 'CN' ? '中国国旗' : `${getCountryName(flagCode)}旗帜`
 }

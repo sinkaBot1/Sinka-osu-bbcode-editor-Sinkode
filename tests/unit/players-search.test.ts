@@ -101,7 +101,7 @@ describe('玩家搜索面板', () => {
 
     const second = wrapper.findAll('.player-result')[1]
     expect(second.find('.player-result-country').text()).toBe('中国香港')
-    expect(second.find('.player-flag.fi-hk').exists()).toBe(true)
+    expect(second.find('.player-flag.fi-cn').attributes('aria-label')).toBe('中国国旗')
     expect(second.text()).not.toContain('HK')
     expect(second.text()).not.toContain('不活跃')
 
