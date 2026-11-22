@@ -23,7 +23,7 @@ export const DEFAULT_EXAMPLE_CONTENT = `[url=https://inex.osekai.net/profiles/21
 
 [heading][color=#ff66aa][b]技能清单[/b][/color][/heading]
 [list=1]
-[*][b]标签解析[/b]：严格嵌套配对，未知标签原样保留为文本
+[*][b]标签解析[/b]：按标签类型配对，未知标签原样保留为文本
 [*][b]模板保存[/b]：打开侧边栏即可看到模板界面
 [*][b]候选词[/b]：输入 [ 后，自动弹出候选词列表
 [list]

@@ -48,6 +48,45 @@ function getOccurrences(scan: ScanResult): TagOccurrence[] {
   return result
 }
 
+interface MatchedPair {
+  readonly open: TagOccurrence
+  readonly close: TagOccurrence
+}
+
+// 上游保存阶段按标签类型各自成对：结束标签只与最近的同名开始标签配对，
+// 中间仍未闭合的其他标签继续留在栈上等待自己的结束标签。
+// 因此交叉嵌套会得到相互交叠的配对，输出阶段按原文顺序写出开始/结束标记，
+// 交叠结构由浏览器容错解析（见 docs/compatibility.md 第 5 节第 16 条）。
+function matchTagPairs(tags: readonly TagOccurrence[]): {
+  pairs: MatchedPair[]
+  crossed: boolean
+} {
+  const stack: TagOccurrence[] = []
+  const pairs: MatchedPair[] = []
+  let crossed = false
+  for (const tag of tags) {
+    if (!getTagDefinition(tag.canonicalName)) continue
+    if (!tag.closing) {
+      stack.push(tag)
+      continue
+    }
+
+    let matchedIndex = -1
+    for (let index = stack.length - 1; index >= 0; index -= 1) {
+      if (stack[index].canonicalName === tag.canonicalName) {
+        matchedIndex = index
+        break
+      }
+    }
+    if (matchedIndex < 0) continue
+    // 结束标签跳过仍打开的内层标签时，配对结果会相互交叠。
+    if (matchedIndex !== stack.length - 1) crossed = true
+    pairs.push({ open: stack[matchedIndex], close: tag })
+    stack.splice(matchedIndex, 1)
+  }
+  return { pairs, crossed }
+}
+
 function pairTags(tags: readonly TagOccurrence[]): Pair[] {
   const stack: Array<{ tag: TagOccurrence; pair: Pair }> = []
   const roots: Pair[] = []
@@ -181,7 +220,7 @@ function getBodyRange(source: string, open: TagOccurrence, close: TagOccurrence)
   return { from: open.to + leading, to: close.from - trailing }
 }
 
-function getAfterCloseOffset(source: string, pair: Pair): number {
+function getAfterCloseOffset(source: string, pair: Pick<Pair, 'open' | 'close'>): number {
   const policy = boundaryPolicies[pair.open.canonicalName]
   if (!policy || policy.afterClose === 0) return pair.close.to
 
@@ -394,7 +433,13 @@ function renderSpoilerbox(
     autoLinks,
     anchors,
   )
-  return `<div class="bbcode-spoilerbox"><button type="button" class="bbcode-spoilerbox__link" aria-expanded="false"><span class="bbcode-spoilerbox__link-icon" aria-hidden="true"></span><span class="bbcode-spoilerbox__link-text">${title}</span></button><div class="bbcode-spoilerbox__body" hidden>${content}</div></div>`
+  return `${spoilerboxOpening(title)}${content}${spoilerboxSuffix}`
+}
+
+const spoilerboxSuffix = '</div></div>'
+
+function spoilerboxOpening(title: string): string {
+  return `<div class="bbcode-spoilerbox"><button type="button" class="bbcode-spoilerbox__link" aria-expanded="false"><span class="bbcode-spoilerbox__link-icon" aria-hidden="true"></span><span class="bbcode-spoilerbox__link-text">${title}</span></button><div class="bbcode-spoilerbox__body" hidden>`
 }
 
 function renderInline(
@@ -527,20 +572,270 @@ function renderSegment(
   return output + renderText(source.slice(cursor, to), autoLinks, anchors, cursor)
 }
 
+type PairPlan =
+  | {
+      readonly mode: 'wrapped'
+      readonly body: SourceRange
+      readonly prefix: string
+      readonly suffix: string
+      readonly afterClose: number
+      readonly disablesAutoLinks: boolean
+    }
+  | { readonly mode: 'flat'; readonly html: string; readonly skipTo: number }
+
+function flattenPairs(pairs: readonly Pair[], result = new Map<number, Pair>()): Map<number, Pair> {
+  for (const pair of pairs) {
+    result.set(pair.open.from, pair)
+    flattenPairs(pair.children, result)
+  }
+  return result
+}
+
+// 交叠配对不能组成树，这里只拆出每对标签自己的开始/结束片段。
+// 内容由事件流按源码顺序渲染，因此交叉嵌套时输出顺序与上游一致。
+function buildPairPlan(
+  source: string,
+  pair: MatchedPair,
+  treeByOpen: ReadonlyMap<number, Pair>,
+  media: MediaDescriptor[],
+  autoLinks: boolean,
+  anchors: LineAnchorCollector,
+): PairPlan {
+  const { open, close } = pair
+  const body = getBodyRange(source, open, close)
+  const rawContent = source.slice(body.from, body.to)
+  const afterClose = getAfterCloseOffset(source, pair)
+  const literal = (): PairPlan => ({
+    mode: 'flat',
+    html: anchors.text(source.slice(open.from, close.to), {
+      sourceFrom: open.from,
+      breaks: false,
+    }),
+    skipTo: afterClose,
+  })
+  const flat = (html: string): PairPlan => ({ mode: 'flat', html, skipTo: afterClose })
+  const wrapped = (prefix: string, suffix: string, disablesAutoLinks = false): PairPlan => ({
+    mode: 'wrapped',
+    body,
+    prefix,
+    suffix,
+    afterClose,
+    disablesAutoLinks,
+  })
+
+  switch (open.canonicalName) {
+    case 'b':
+      return wrapped('<strong>', '</strong>')
+    case 'i':
+      return wrapped('<em>', '</em>')
+    case 'u':
+      return wrapped('<u>', '</u>')
+    case 's':
+      return wrapped('<del>', '</del>')
+    case 'color':
+      return validColor(open.parameter)
+        ? wrapped(`<span style="color:${escapeHtml(open.parameter ?? '')}">`, '</span>')
+        : literal()
+    case 'size': {
+      const value = Number(open.parameter)
+      if (!Number.isInteger(value)) return literal()
+      const clamped = Math.max(30, Math.min(200, value))
+      return wrapped(`<span style="font-size:${clamped}%">`, '</span>')
+    }
+    case 'url': {
+      const target = validateUrl(open.parameter ?? rawContent, 'link')
+      return target.allowed
+        ? wrapped(
+            `<a href="${escapeHtml(target.value)}" target="_blank" rel="noopener noreferrer">`,
+            '</a>',
+            true,
+          )
+        : literal()
+    }
+    case 'email': {
+      const target = validateUrl(open.parameter ?? rawContent, 'email')
+      return target.allowed
+        ? wrapped(
+            `<a href="${escapeHtml(target.value)}" target="_blank" rel="noopener noreferrer">`,
+            '</a>',
+            true,
+          )
+        : literal()
+    }
+    case 'img': {
+      const target = validateUrl(rawContent, 'media')
+      media.push({ kind: 'image', url: target.value, allowed: target.allowed })
+      if (!target.allowed) return literal()
+      anchors.inline('img', open.from, 'img:content')
+      return flat(`<img src="${escapeHtml(target.value)}" alt="" loading="lazy">`)
+    }
+    case 'audio': {
+      const target = validateUrl(rawContent, 'media')
+      media.push({ kind: 'audio', url: target.value, allowed: target.allowed })
+      if (!target.allowed) return literal()
+      anchors.inline('.bbcode-audio', open.from)
+      return flat(renderAudioPlayer(target.value))
+    }
+    case 'youtube': {
+      const id = youtubeId(rawContent)
+      const url = id ? `https://www.youtube.com/embed/${id}?rel=0` : rawContent.trim()
+      const allowed = Boolean(id)
+      media.push({ kind: 'youtube', url, allowed })
+      if (!allowed) return literal()
+      anchors.inline('iframe', open.from)
+      return flat(`<iframe src="${url}" title="YouTube 视频" loading="lazy"></iframe>`)
+    }
+    case 'imagemap':
+      return flat(renderImagemap(source, open, close, body, media, anchors))
+    case 'centre':
+      anchors.block('.bbcode-centre', open.from)
+      return wrapped('<div class="bbcode-centre">', '</div>')
+    case 'code':
+      anchors.block('pre', open.from)
+      return flat(
+        `<pre><code>${anchors.text(rawContent, { sourceFrom: body.from, breaks: false })}</code></pre>`,
+      )
+    case 'c':
+      return flat(
+        `<code>${anchors.text(rawContent, { sourceFrom: body.from, breaks: false })}</code>`,
+      )
+    case 'quote': {
+      const author = quoteAuthor(open.parameter)
+      if (author === undefined) return literal()
+      anchors.block('blockquote', open.from)
+      const attribution = author
+        ? `<h4>${anchors.withLine(anchors.lineAt(open.from), () => renderInline(author, media, anchors))}${anchors.text(' wrote:', { sourceFrom: open.from, breaks: false })}</h4>`
+        : ''
+      return wrapped(`<blockquote>${attribution}`, '</blockquote>')
+    }
+    case 'list': {
+      const children = treeByOpen.get(open.from)?.children ?? []
+      return flat(renderList(source, open, body, children, media, autoLinks, anchors))
+    }
+    case 'spoiler':
+      return wrapped('<span class="bbcode-spoiler">', '</span>')
+    case 'spoilerbox': {
+      anchors.block('.bbcode-spoilerbox', open.from)
+      const title = anchors.text('SPOILER', { sourceFrom: open.from, breaks: false })
+      return wrapped(spoilerboxOpening(title), spoilerboxSuffix)
+    }
+    case 'heading':
+      anchors.block('h2', open.from)
+      return wrapped('<h2>', '</h2>')
+    case 'notice':
+      anchors.block('.bbcode-notice', open.from)
+      return wrapped('<div class="bbcode-notice">', '</div>')
+    case 'box': {
+      anchors.block('.bbcode-spoilerbox', open.from)
+      const title = open.parameter
+        ? anchors.withLine(anchors.lineAt(open.from), () =>
+            renderInline(open.parameter as string, media, anchors),
+          )
+        : anchors.text('SPOILER', { sourceFrom: open.from, breaks: false })
+      return wrapped(spoilerboxOpening(title), spoilerboxSuffix)
+    }
+    case 'profile':
+      return /^\d+$/.test(open.parameter ?? '')
+        ? wrapped(
+            `<a href="https://osu.ppy.sh/users/${open.parameter}" target="_blank" rel="noopener noreferrer">`,
+            '</a>',
+            true,
+          )
+        : literal()
+    default:
+      return literal()
+  }
+}
+
+interface RenderEvent {
+  readonly position: number
+  readonly closing: boolean
+  readonly pair: MatchedPair
+}
+
+function renderMatchedPairs(
+  source: string,
+  pairs: readonly MatchedPair[],
+  treeByOpen: ReadonlyMap<number, Pair>,
+  media: MediaDescriptor[],
+  anchors: LineAnchorCollector,
+): string {
+  const events: RenderEvent[] = []
+  for (const pair of pairs) {
+    events.push({ position: pair.open.from, closing: false, pair })
+    events.push({ position: pair.close.from, closing: true, pair })
+  }
+  events.sort((left, right) => left.position - right.position)
+
+  const plans = new Map<number, PairPlan>()
+  let output = ''
+  let cursor = 0
+  let skipUntil = 0
+  let disabledLinkDepth = 0
+  const emitTextUntil = (end: number) => {
+    if (end <= cursor) return
+    output += renderText(source.slice(cursor, end), disabledLinkDepth === 0, anchors, cursor)
+    cursor = end
+  }
+
+  for (const event of events) {
+    if (event.position < skipUntil) continue
+    const key = event.pair.open.from
+    if (!event.closing) {
+      emitTextUntil(event.position)
+      const plan = buildPairPlan(
+        source,
+        event.pair,
+        treeByOpen,
+        media,
+        disabledLinkDepth === 0,
+        anchors,
+      )
+      plans.set(key, plan)
+      if (plan.mode === 'flat') {
+        output += plan.html
+        cursor = Math.max(cursor, plan.skipTo)
+        skipUntil = Math.max(skipUntil, plan.skipTo)
+        continue
+      }
+      output += plan.prefix
+      cursor = Math.max(cursor, plan.body.from)
+      if (plan.disablesAutoLinks) disabledLinkDepth += 1
+      continue
+    }
+
+    const plan = plans.get(key)
+    if (!plan || plan.mode === 'flat') {
+      // 开始标记落在已折叠的原始内容里时，结束标记仍按可见文本处理。
+      emitTextUntil(event.position)
+      output += anchors.text(source.slice(event.pair.close.from, event.pair.close.to), {
+        sourceFrom: event.pair.close.from,
+        breaks: false,
+      })
+      cursor = Math.max(cursor, event.pair.close.to)
+      continue
+    }
+    emitTextUntil(plan.body.to)
+    output += plan.suffix
+    cursor = Math.max(cursor, plan.afterClose)
+    if (plan.disablesAutoLinks) disabledLinkDepth = Math.max(0, disabledLinkDepth - 1)
+  }
+  emitTextUntil(source.length)
+  return output
+}
+
 export function compileForPreview(input: string | StorageDocument): PreviewResult {
   const source = typeof input === 'string' ? input : input.source
   const scan = typeof input === 'string' ? scanDocument(source) : input.scan
   const media: MediaDescriptor[] = []
   const anchors = new LineAnchorCollector(scan.lineIndex)
-  const html = renderSegment(
-    source,
-    0,
-    source.length,
-    pairTags(getOccurrences(scan)),
-    media,
-    true,
-    anchors,
-  )
+  const occurrences = getOccurrences(scan)
+  const tree = pairTags(occurrences)
+  const matched = matchTagPairs(occurrences)
+  // 严格嵌套的文档继续走树渲染；出现交叠配对时改用事件流，按上游顺序输出交叠标签。
+  const html = matched.crossed
+    ? renderMatchedPairs(source, matched.pairs, flattenPairs(tree), media, anchors)
+    : renderSegment(source, 0, source.length, tree, media, true, anchors)
   return {
     sanitizedHtml: sanitizeHtml(html),
     diagnosticsIndependent: true,
