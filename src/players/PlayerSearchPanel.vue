@@ -19,6 +19,7 @@ import {
 } from './input'
 import PlayerAvatar from './PlayerAvatar.vue'
 import PlayerCountry from './PlayerCountry.vue'
+import PlayerProfileViewer from './PlayerProfileViewer.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -921,7 +922,7 @@ function errorText(error: unknown, context: 'search' | 'profile') {
                 {{ profile.cached ? '来自 Worker 缓存' : '本次从 osu! 读取' }}
               </span>
             </p>
-            <pre class="player-raw">{{ profile.raw }}</pre>
+            <PlayerProfileViewer :raw="profile.raw" />
           </div>
         </article>
       </section>

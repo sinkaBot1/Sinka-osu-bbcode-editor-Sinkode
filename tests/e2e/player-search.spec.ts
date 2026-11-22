@@ -588,7 +588,15 @@ test('玩家搜索面板完整呈现子集数据、分页、国旗、复制与�
   await expect(profile).toBeVisible()
   await expect(profile.locator('.player-profile-heading h2')).toHaveText('chocomint')
   await expect(profile.locator('.player-profile-id')).toHaveText('#124493')
-  await expect(profile.locator('.player-raw')).toHaveText(raw)
+  const profileSource = profile.locator('.player-profile-source')
+  await expect(profileSource.locator('.cm-content')).toHaveText(raw)
+  await expect(profileSource.locator('.cm-content')).toHaveAttribute('contenteditable', 'false')
+  await expect(profileSource.locator('.cm-lineNumbers')).toBeVisible()
+  await expect(profileSource.locator('.cm-line')).toHaveCount(1)
+  await expect(profile.locator('.player-profile-preview-scroll .bbcode-centre')).toHaveText(
+    'Hello from chocomint',
+  )
+  await expect(profile.locator('.preview-indicator')).toHaveCount(0)
   await expect(profile.locator('.player-profile-stats')).toContainText('字符数 37')
   await expect(profile.locator('.player-profile-stats')).toContainText('行数 1')
   await expect(profile.locator('.player-profile-stats')).toContainText('本次从 osu! 读取')
@@ -631,6 +639,69 @@ test('玩家搜索面板完整呈现子集数据、分页、国旗、复制与�
   )
 })
 
+test('参考卡片的源码与预览只读，源码有行号并自动折行', async ({ page }) => {
+  await openEditor(page)
+  const longLine = `[b]${'很长的源码内容'.repeat(80)}[/b]`
+  const raw = `[b]第一行[/b]\n${longLine}\n第三行`
+  await page.route(/\/osu-user\?id=/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 124493,
+        username: 'chocomint',
+        avatar_url: null,
+        raw,
+        cached: false,
+      }),
+    })
+  })
+
+  const dialog = await openSearch(page)
+  await dialog.getByRole('tab', { name: '玩家 ID' }).click()
+  const input = page.locator('.header-search input')
+  await input.fill('124493')
+  await input.press('Enter')
+
+  const profile = dialog.locator('#player-profile-panel')
+  const source = profile.locator('.player-profile-source')
+  await expect(profile).toBeVisible()
+  await expect(source.locator('.cm-content')).toHaveAttribute('contenteditable', 'false')
+  await expect(source.locator('.cm-content')).toHaveAttribute('aria-readonly', 'true')
+  await expect(source.locator('.cm-lineNumbers')).toBeVisible()
+  await expect(source.locator('.cm-line')).toHaveCount(3)
+  await expect(source.locator('.cm-line').nth(0)).toHaveText('[b]第一行[/b]')
+  await expect(source.locator('.cm-line').nth(2)).toHaveText('第三行')
+
+  // 长行折到下一行而不是产生横向滚动，续行带缩进。
+  const wrapped = await source.locator('.cm-scroller').evaluate((element) => {
+    const longLineElement = element.querySelectorAll<HTMLElement>('.cm-line')[1]
+    const singleLineElement = element.querySelectorAll<HTMLElement>('.cm-line')[2]
+    const style = getComputedStyle(longLineElement)
+    return {
+      overflow: element.scrollWidth - element.clientWidth,
+      longHeight: longLineElement.getBoundingClientRect().height,
+      singleHeight: singleLineElement.getBoundingClientRect().height,
+      paddingLeft: parseFloat(style.paddingLeft),
+      textIndent: parseFloat(style.textIndent),
+    }
+  })
+  expect(wrapped.overflow).toBeLessThanOrEqual(1)
+  expect(wrapped.longHeight).toBeGreaterThan(wrapped.singleHeight * 1.5)
+  expect(wrapped.paddingLeft).toBeGreaterThan(0)
+  expect(wrapped.textIndent).toBeLessThan(0)
+
+  // 预览与源码都不可编辑；预览不渲染源码行指示线。
+  await expect(profile.locator('.player-profile-preview-scroll .bbcode-centre')).toHaveCount(0)
+  await expect(profile.locator('.player-profile-preview-scroll strong').first()).toHaveText(
+    '第一行',
+  )
+  await expect(
+    profile.locator('.player-profile-preview-scroll [contenteditable="true"]'),
+  ).toHaveCount(0)
+  await expect(profile.locator('.preview-indicator')).toHaveCount(0)
+})
+
 test('玩家 ID 与主页链接模式直接精确读取，非法输入不发请求', async ({ page }) => {
   await openEditor(page)
   await mockAvatar(page)
@@ -669,7 +740,7 @@ test('玩家 ID 与主页链接模式直接精确读取，非法输入不发请�
   await input.fill('124493')
   await input.press('Enter')
   await expect(dialog.locator('.player-profile-id')).toHaveText('#124493')
-  await expect(dialog.locator('.player-raw')).toHaveText('[b]124493[/b]')
+  await expect(dialog.locator('.player-profile-source .cm-content')).toHaveText('[b]124493[/b]')
   await expect(dialog.locator('.player-profile-stats')).toContainText('来自 Worker 缓存')
   expect(exactIds).toEqual(['124493'])
 
@@ -682,7 +753,7 @@ test('玩家 ID 与主页链接模式直接精确读取，非法输入不发请�
   await input.fill('https://osu.ppy.sh/users/@chocomint/osu?tab=user')
   await input.press('Enter')
   await expect(dialog.locator('.player-profile-heading h2')).toHaveText('chocomint')
-  await expect(dialog.locator('.player-raw')).toHaveText('[b]@chocomint[/b]')
+  await expect(dialog.locator('.player-profile-source .cm-content')).toHaveText('[b]@chocomint[/b]')
   expect(exactIds).toEqual(['124493', '@chocomint'])
   expect(searchCalls).toBe(0)
 })

@@ -191,10 +191,18 @@ describe('玩家搜索面板', () => {
     expect(fetchPlayerProfile).toHaveBeenCalledWith('124493', expect.any(AbortSignal))
     expect(wrapper.get('.player-profile-heading h2').text()).toBe('chocomint')
     expect(wrapper.get('.player-profile-id').text()).toBe('#124493')
-    expect(wrapper.get('.player-raw').text()).toBe('[b]hello[/b]')
+    expect(wrapper.get('.player-profile-source .cm-content').text()).toContain('[b]hello[/b]')
+    expect(wrapper.get('.player-profile-source .cm-content').attributes('contenteditable')).toBe(
+      'false',
+    )
+    expect(wrapper.find('.player-profile-source .cm-lineNumbers').exists()).toBe(true)
     expect(wrapper.get('.player-profile-stats').text()).toContain('字符数 12')
     expect(wrapper.get('.player-profile-stats').text()).toContain('行数 1')
     expect(wrapper.get('.player-profile-stats').text()).toContain('本次从 osu! 读取')
+    expect(wrapper.get('.player-profile-preview-scroll .preview-content strong').text()).toBe(
+      'hello',
+    )
+    expect(wrapper.find('.preview-indicator').exists()).toBe(false)
 
     await wrapper.get('.player-profile-action.is-primary').trigger('click')
     expect(wrapper.emitted('insert')).toEqual([['[b]hello[/b]']])

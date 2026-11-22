@@ -3931,19 +3931,100 @@ h2 {
   margin-left: auto;
 }
 
-.player-raw {
-  max-height: 40vh;
-  margin: 0;
-  padding: var(--space-4);
-  overflow: auto;
-  color: var(--color-text);
+/* 原文参考：左侧只读 CodeMirror 源码，右侧不显示扫描线的原生预览。
+   面板宽度不足 260px × 2 + 间距时自动改为上下堆叠；两栏各自滚动。 */
+.player-profile-viewer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.player-profile-pane {
+  display: flex;
+  min-width: 0;
+  height: clamp(240px, 42vh, 400px);
+  flex-direction: column;
+  overflow: hidden;
   background: var(--surface-content);
+  border: 1px solid var(--line-structure);
+  border-radius: var(--r-row);
+}
+
+.player-profile-pane-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control-sm);
+  padding: 0 var(--space-3);
+  color: var(--color-muted);
+  border-bottom: 1px solid var(--line-structure);
+  font-size: var(--text-xs);
+}
+
+.player-profile-pane-title {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.player-profile-pane-note {
+  color: var(--color-muted);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  user-select: text;
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-profile-source {
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  background: var(--surface-inset);
+}
+
+.player-profile-source .cm-editor {
+  height: 100%;
+}
+
+.player-profile-source .cm-scroller {
+  overflow: auto;
+}
+
+.player-profile-source .cm-gutters {
+  border-right: 0;
+  color: var(--color-muted);
+  background: var(--surface-inset);
+}
+
+.player-profile-source .cm-lineNumbers .cm-gutterElement {
+  min-width: 32px;
+  padding: 0 var(--space-3);
+}
+
+/* 超出行宽时折行，续行相对首行缩进；只读页面不出现横向滚动。 */
+.player-profile-source .cm-line {
+  padding-right: var(--space-4);
+  padding-left: var(--space-6);
+  text-indent: calc(-1 * var(--space-3));
+}
+
+/* 只读参考不承担诊断职责：无效 token 不染错误色，也不画波浪线。 */
+.player-profile-source .cm-content .bb-invalid {
+  color: inherit;
+  text-decoration: none;
+}
+
+.player-profile-preview-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-4);
+  background: var(--preview-canvas-background);
+}
+
+.player-profile-preview-scroll .preview-content {
+  min-height: 100%;
 }
 
 .player-profile-empty {
