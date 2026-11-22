@@ -88,7 +88,7 @@ node tests/check-osu-web-fixtures.mjs
 |---|---|---|
 | `unclosed-bold` | 未闭合标签 | 保存阶段成对识别模式（见 metadata 说明） |
 | `stray-close-tag` | 多余结束标签 | 同上 |
-| `crossed-nesting` | 交叉嵌套 | 同上 |
+| `crossed-nesting` | 行内标签交叉嵌套 | 保存阶段按标签类型配对（见 metadata 说明） |
 | `unknown-tag` | 未知标签 | `basic_color`（`#fff` 行）、`invalid_email_url` |
 | `img-empty` | 空 img | `img_empty` |
 | `invalid-email-url` | 空/不完整 url、email 参数 | `invalid_email_url` |

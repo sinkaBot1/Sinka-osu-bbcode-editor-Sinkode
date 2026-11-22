@@ -203,7 +203,15 @@ describe('BBCode 领域核心', () => {
     expect(following.sanitizedHtml).toContain('<div class="bbcode-notice">')
 
     const crossed = compileForPreview('[b]加粗 [i]未闭合[/b] 结尾[/i]')
-    expect(crossed.sanitizedHtml).toBe('<strong>加粗 [i]未闭合</strong> 结尾[/i]')
+    expect(crossed.sanitizedHtml).toBe('<strong>加粗 <em>未闭合</em></strong><em> 结尾</em>')
+
+    // 外层 centre 先结束、内层 box 后结束：两个标签都保留，浏览器解析后盒体位于居中容器内。
+    const boxCrossed = compileForPreview('[centre][box=标题]正文[/centre][/box]')
+    expect(boxCrossed.sanitizedHtml).toContain(
+      '<div class="bbcode-centre"><div class="bbcode-spoilerbox">',
+    )
+    expect(boxCrossed.sanitizedHtml).toContain('>标题</span></button>')
+    expect(boxCrossed.sanitizedHtml).toContain('hidden="">正文</div></div></div>')
 
     const lifted = compileForPreview('[box=盒][b][i]斜体[/i][/box] 盒外')
     expect(lifted.sanitizedHtml).toContain('[b]<em>斜体</em>')
