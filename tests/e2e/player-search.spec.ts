@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { openEditor, openEmptyEditor } from './helpers'
 
 const raw = '[centre]Hello from chocomint[/centre]'
@@ -56,6 +56,19 @@ async function mockAvatar(page: Page) {
   )
 }
 
+function fillerUser(remotePage: number, index: number) {
+  return {
+    ...candidates[0],
+    id: 1000 + remotePage * 100 + index,
+    username: `候选玩家 ${remotePage}-${index + 1}`,
+    avatar_url: null,
+    country_code: 'US',
+    is_deleted: false,
+    is_online: false,
+    is_supporter: false,
+  }
+}
+
 async function openSearch(page: Page) {
   const input = page.locator('.header-search input')
   await input.click()
@@ -73,6 +86,51 @@ async function openSearch(page: Page) {
     )
     .toBe(true)
   return dialog
+}
+
+type PanelHeightMotion = { duration: number | string | undefined; easing: string | undefined }
+
+// 从调用时刻开始逐帧采样，抓住面板高度补间开始的那一帧（过渡只有 260ms）。
+function watchPanelHeightTransition(page: Page): Promise<PanelHeightMotion | null> {
+  return page.evaluate(
+    () =>
+      new Promise<PanelHeightMotion | null>((resolve) => {
+        const panel = document.querySelector<HTMLElement>('#player-search-panel')!
+        const started = performance.now()
+        const sample = () => {
+          const animation = panel
+            .getAnimations()
+            .find(
+              (item): item is CSSTransition =>
+                item instanceof CSSTransition && item.transitionProperty === 'height',
+            )
+          if (animation) {
+            const timing = animation.effect?.getTiming()
+            resolve({ duration: timing?.duration, easing: timing?.easing })
+            return
+          }
+          if (performance.now() - started > 3000) {
+            resolve(null)
+            return
+          }
+          requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)
+      }),
+  )
+}
+
+// 等高度补间落位后再量几何，避免读到中间帧。
+async function waitForPanelHeightSettle(dialog: Locator) {
+  await expect
+    .poll(() =>
+      dialog.evaluate((element) =>
+        element
+          .getAnimations()
+          .some((item) => item instanceof CSSTransition && item.transitionProperty === 'height'),
+      ),
+    )
+    .toBe(false)
 }
 
 test('玩家搜索面板的左右边缘与宽度跟随顶栏搜索框', async ({ page }) => {
@@ -143,6 +201,62 @@ test('玩家搜索面板从搜索框下缘淡入并向下滑出 4px', async ({ p
   expect(motion.startOpacity).toBe('0')
   expect(motion.startTransform).not.toBe('none')
   expect(motion.inputBottom - motion.startTop).toBeCloseTo(4, 0)
+})
+
+test('搜索结果出现时面板高度沿统一缓动曲线补间', async ({ page }) => {
+  await openEditor(page)
+  await mockAvatar(page)
+  await page.route(/\/osu-user\/search\?/, async (route) => {
+    const url = new URL(route.request().url())
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        query: url.searchParams.get('q'),
+        page: 1,
+        total: candidates.length,
+        truncated: false,
+        has_more: false,
+        users: candidates,
+        cached: false,
+      }),
+    })
+  })
+
+  const dialog = await openSearch(page)
+  const before = (await dialog.boundingBox())!.height
+
+  // 从填词前开始逐帧采样：结果替换加载态时，面板应出现 height 过渡而不是瞬间跳高。
+  const motionPromise = watchPanelHeightTransition(page)
+  await page.locator('.header-search input').fill('chocomin')
+  const motion = await motionPromise
+  await expect(dialog.locator('.player-result')).toHaveCount(candidates.length)
+  await waitForPanelHeightSettle(dialog)
+  const after = (await dialog.boundingBox())!.height
+
+  expect(motion).not.toBeNull()
+  expect(motion!.duration).toBe(260)
+  expect(motion!.easing).toBe('cubic-bezier(0.22, 1, 0.36, 1)')
+  expect(after).toBeGreaterThan(before)
+  // 落位高度就是内容自然高度：候选区不需要内部滚动。
+  expect(
+    await dialog.evaluate((element) => {
+      const scroll = element.querySelector<HTMLElement>('.player-search-scroll')!
+      return scroll.scrollHeight - scroll.clientHeight
+    }),
+  ).toBeLessThanOrEqual(1)
+
+  // 切换模式清空候选后面板同样沿曲线收回，而不是瞬间变矮。
+  const shrinkMotionPromise = watchPanelHeightTransition(page)
+  await dialog.getByRole('tab', { name: '玩家 ID' }).click()
+  const shrinkMotion = await shrinkMotionPromise
+  await waitForPanelHeightSettle(dialog)
+  const shrunk = (await dialog.boundingBox())!.height
+
+  expect(shrinkMotion).not.toBeNull()
+  expect(shrinkMotion!.duration).toBe(260)
+  expect(shrinkMotion!.easing).toBe('cubic-bezier(0.22, 1, 0.36, 1)')
+  expect(shrunk).toBeLessThan(after)
 })
 
 test('低动态效果下玩家搜索面板直接落位', async ({ page }) => {
@@ -279,14 +393,8 @@ test('玩家搜索面板完整呈现子集数据、分页、国旗、复制与�
     const searchPage = Number(url.searchParams.get('page') ?? '1')
     const users =
       searchPage === 1
-        ? candidates
-        : [
-            {
-              ...candidates[0],
-              id: 5,
-              username: 'chocomin-page-2',
-            },
-          ]
+        ? [...candidates, ...Array.from({ length: 16 }, (_, index) => fillerUser(1, index))]
+        : Array.from({ length: 20 }, (_, index) => fillerUser(searchPage, index))
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -295,9 +403,9 @@ test('玩家搜索面板完整呈现子集数据、分页、国旗、复制与�
         page: searchPage,
         total: 308,
         truncated: true,
-        has_more: true,
+        has_more: searchPage < 5,
         users,
-        cached: searchPage === 2,
+        cached: searchPage > 1,
       }),
     })
   })
@@ -343,7 +451,7 @@ test('玩家搜索面板完整呈现子集数据、分页、国旗、复制与�
   // 入场动画已结束：面板完全落位且不透明。
   expect(panelStyle.opacity).toBe('1')
   await page.locator('.header-search input').fill('chocomin')
-  await expect(dialog.locator('.player-result')).toHaveCount(4)
+  await expect(dialog.locator('.player-result')).toHaveCount(8)
 
   const first = dialog.locator('.player-result').nth(0)
   await expect(first).toContainText('chocomint')
@@ -430,17 +538,50 @@ test('玩家搜索面板完整呈现子集数据、分页、国旗、复制与�
 
   const summary = dialog.locator('.player-search-summary')
   await expect(summary).toContainText('chocomin')
-  await expect(summary).toContainText('第 1 页')
+  await expect(summary).toContainText('第 1 / 13 页')
   await expect(summary).toContainText('共 308 条')
   await expect(summary).toContainText('仅显示前 100 条')
   await expect(summary).toContainText('实时')
-  await expect(summary).toContainText('已显示 4 / 100')
+  await expect(summary).toContainText('已显示 20 / 100')
 
-  await dialog.getByRole('button', { name: '加载第 2 页' }).click()
-  await expect(dialog.locator('.player-result')).toHaveCount(5)
-  await expect(dialog.locator('.player-result').last()).toContainText('chocomin-page-2')
-  await expect(dialog.locator('.player-search-summary')).toContainText('第 2 页')
-  await expect(dialog.locator('.player-search-summary')).toContainText('缓存')
+  const pager = dialog.locator('.player-search-pagination')
+  await expect(pager).toBeVisible()
+  await expect(pager).toHaveAttribute('aria-label', '搜索结果分页')
+  await expect(dialog.locator('.player-search-page-number')).toHaveText(['1', '2', '3', '13'])
+  await expect(dialog.locator('.player-search-page-number.is-active')).toHaveText('1')
+  await expect(dialog.locator('.player-search-page-number.is-active')).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await expect(dialog.getByRole('button', { name: '上一页' })).toBeDisabled()
+  await expect(dialog.getByRole('button', { name: '下一页' })).toBeEnabled()
+
+  // 省略号是纯文本，不是可点击按钮。
+  const ellipsis = dialog.locator('.player-search-page-ellipsis')
+  await expect(ellipsis).toHaveCount(1)
+  expect(await ellipsis.evaluate((element) => element.tagName)).toBe('SPAN')
+  await expect(ellipsis).toHaveAttribute('aria-hidden', 'true')
+  await expect(dialog.getByRole('button', { name: '…' })).toHaveCount(0)
+
+  // 第 2 页已在首批 20 条候选内，切换不产生新请求。
+  await dialog.getByRole('button', { name: '第 2 页' }).click()
+  await expect(dialog.locator('.player-search-page-number.is-active')).toHaveText('2')
+  await expect(dialog.locator('.player-result')).toHaveCount(8)
+  await expect(dialog.locator('.player-result').first()).toContainText('候选玩家 1-5')
+  await expect(summary).toContainText('第 2 / 13 页')
+  expect(workerRequests.filter((requestUrl) => requestUrl.includes('page=2'))).toHaveLength(0)
+
+  // 第 3 页跨过首批 20 条，按需请求 Worker 第 2 页后切换。
+  await dialog.getByRole('button', { name: '下一页' }).click()
+  await expect(dialog.locator('.player-search-page-number.is-active')).toHaveText('3')
+  await expect(dialog.locator('.player-result')).toHaveCount(8)
+  await expect(dialog.locator('.player-result').nth(4)).toContainText('候选玩家 2-1')
+  await expect(summary).toContainText('第 3 / 13 页')
+  await expect(summary).toContainText('已显示 40 / 100')
+  expect(workerRequests.some((requestUrl) => requestUrl.includes('page=2'))).toBe(true)
+
+  await dialog.getByRole('button', { name: '第 1 页' }).click()
+  await expect(dialog.locator('.player-search-page-number.is-active')).toHaveText('1')
 
   await first.click()
   const profile = dialog.locator('#player-profile-panel')
@@ -469,7 +610,7 @@ test('玩家搜索面板完整呈现子集数据、分页、国旗、复制与�
   // 顶栏输入框按 Enter 重新展开并立即搜索；Esc 与点击面板外都关闭，Esc 后焦点回到搜索框。
   await page.locator('.header-search input').press('Enter')
   await expect(dialog).toBeVisible()
-  await expect(dialog.locator('.player-result')).toHaveCount(4)
+  await expect(dialog.locator('.player-result')).toHaveCount(8)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('.header-search input')).toBeFocused()
