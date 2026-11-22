@@ -8,7 +8,8 @@ defineProps<{
 </script>
 
 <template>
-  <span class="save-status" :class="`save-status--${status}`" role="status">
-    <span class="save-status-dot" aria-hidden="true"></span>{{ text }}
+  <span class="save-status" :class="`save-status--${status}`" role="status" :title="text">
+    <span class="save-status-dot" aria-hidden="true"></span>
+    <span class="save-status-text">{{ text }}</span>
   </span>
 </template>

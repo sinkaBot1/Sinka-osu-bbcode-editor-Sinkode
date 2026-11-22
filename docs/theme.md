@@ -13,7 +13,7 @@
 - **工作台**：底色、顶栏、面板、弹层、描边、正文、次级文字、强调色、成功/错误状态、悬停与选中浮层、分隔线、拖动反馈。
 - **预览**：画布、内容卡片、iframe 占位、音频播放条、引用文字、代码文字与背景、标题、媒体错误、折叠标题、剧透、imagemap 热区提示。
 - **编辑器**：正文、工具栏、标签、参数、结构符、无效标签、当前行、指示行 `--editor-indicator-line`、行号强调 `--color-accent-text`。
-- **模板**：卡片底、抽屉底、行与操作菜单。
+- **模板**：卡片底、行与操作菜单。
 
 `--color-accent` 用于强调色图形、顶栏品牌标志和焦点状态；需要达到正文对比度的文字使用 `--color-accent-text`；`--color-success` 也作为文字使用，应达到文字对比度要求。当前 Claucode 的代码块保持深色，代码文字由 `--preview-code-text` 单独提供。模板界面（内容族）的浮起效果不引入新色值：卡片底用 `--color-surface`、浮层底用 `--color-surface-raised`（见 `src/app/scale.css` 的 `--surface-content` 与 `--surface-overlay`），轮廓与分隔线用 `--color-border` 和 `--color-divider-strong`。
 

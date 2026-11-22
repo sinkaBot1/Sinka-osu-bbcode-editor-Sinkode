@@ -658,7 +658,7 @@ test('低动态效果下即时落位，不产生行号尾迹', async ({ page }) 
     .toBeLessThanOrEqual(0.001)
 })
 
-for (const width of [320, 390, 820, 1440]) {
+for (const width of [1024, 1440, 2560]) {
   test(`${width}px 下扫描线与面板头不溢出、不与开合把手重叠`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     const editor = await openEmptyEditor(page)

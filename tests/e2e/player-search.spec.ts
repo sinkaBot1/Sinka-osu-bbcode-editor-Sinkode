@@ -82,16 +82,21 @@ test('玩家搜索面板的左右边缘与宽度跟随顶栏搜索框', async ({
   // 面板不再以视口中心定位，左右边缘与输入框对齐且同宽。
   expect(await edgeGap()).toBeLessThanOrEqual(1)
 
-  await page.setViewportSize({ width: 1000, height: 720 })
+  await page.setViewportSize({ width: 1024, height: 720 })
   await expect.poll(edgeGap).toBeLessThanOrEqual(1)
 
-  // 最窄的可显示宽度：面板仍与输入框同宽，且不溢出视口。
-  await page.setViewportSize({ width: 801, height: 720 })
+  // 最低支持宽度：面板仍与输入框同宽，且不溢出视口。
+  const narrowPanelBox = await dialog.boundingBox()
+  expect(narrowPanelBox).not.toBeNull()
+  expect(narrowPanelBox!.x).toBeGreaterThanOrEqual(0)
+  expect(narrowPanelBox!.x + narrowPanelBox!.width).toBeLessThanOrEqual(1024)
+
+  await page.setViewportSize({ width: 2560, height: 720 })
   await expect.poll(edgeGap).toBeLessThanOrEqual(1)
-  const panelBox = await dialog.boundingBox()
-  expect(panelBox).not.toBeNull()
-  expect(panelBox!.x).toBeGreaterThanOrEqual(0)
-  expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(801)
+  const widePanelBox = await dialog.boundingBox()
+  expect(widePanelBox).not.toBeNull()
+  expect(widePanelBox!.x).toBeGreaterThanOrEqual(0)
+  expect(widePanelBox!.x + widePanelBox!.width).toBeLessThanOrEqual(2560)
 })
 
 test('搜索模式共用一个滑块，滑块位置与选中项对齐', async ({ page }) => {

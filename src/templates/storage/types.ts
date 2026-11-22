@@ -1,7 +1,5 @@
 import type { DBSchema } from 'idb'
 
-export type MobileView = 'editor' | 'preview'
-
 export interface TemplateRecord {
   id: string
   name: string
@@ -19,7 +17,6 @@ export interface WorkspaceSettings {
   indicatorEnabled: boolean
   /** 指示线在预览画布中的垂直比例，范围 0–1；默认 0.5（首次开启居中）。 */
   indicatorRatio: number
-  lastMobileView: MobileView | null
 }
 
 export interface LocalWorkspace extends WorkspaceSettings {

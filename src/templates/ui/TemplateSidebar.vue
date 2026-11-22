@@ -224,7 +224,7 @@ function toggleSidebar() {
   emit('toggle')
 }
 
-/** 侧栏收起或抽屉关闭时回到普通态：选择不跨会话保留，重新展开也不播放切换动画。 */
+/** 侧栏收起时回到普通态：选择不跨会话保留，重新展开也不播放切换动画。 */
 function resetBatchState() {
   mode.value = 'browse'
   stepEntering.value = false
@@ -330,7 +330,7 @@ async function confirmBatchDelete() {
 
 /**
  * Esc 分层：确认 → 选择 → 普通。返回 true 表示这次 Esc 被批量流程消费，
- * 由调用方拦住冒泡，窄屏抽屉因此不会同时关闭。
+ * 由侧栏拦住冒泡，外层弹层不会同时关闭。
  */
 function handleEscape(): boolean {
   if (mode.value === 'browse') return false

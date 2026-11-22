@@ -78,7 +78,6 @@ async function seedTemplates(page: Page, count: number) {
         themeRevealDuration: 900,
         indicatorEnabled: false,
         indicatorRatio: 0.5,
-        lastMobileView: null,
       })
       transaction.oncomplete = () => resolve()
       transaction.onerror = () => reject(transaction.error)
@@ -1195,57 +1194,6 @@ test.describe('模板、保存与复制', () => {
     await expect(page.locator('.template-confirm-error')).toHaveCount(0)
   })
 
-  test('窄屏抽屉的批量选择保持 44px 命中区，Esc 只回退步骤', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await openEditor(page)
-    await page.getByRole('button', { name: '打开模板抽屉' }).click()
-    const drawer = page.getByRole('dialog', { name: '模板' })
-    await expect(drawer).toBeVisible()
-    await drawer.getByTitle('新建模板').click()
-
-    const trigger = drawer.getByRole('button', { name: '批量选择模板' })
-    const triggerBox = (await trigger.boundingBox())!
-    expect(triggerBox.width).toBeGreaterThanOrEqual(44 - geometryEpsilon)
-    expect(triggerBox.height).toBeGreaterThanOrEqual(44 - geometryEpsilon)
-
-    await trigger.click()
-    const targets = await page.evaluate(() =>
-      [
-        '.template-drawer-sidebar .template-check-row',
-        '.template-drawer-sidebar .template-footer button',
-      ]
-        .map((selector) => {
-          const element = document.querySelector<HTMLElement>(selector)!
-          return element.getBoundingClientRect().height
-        })
-        .concat(
-          document
-            .querySelector<HTMLElement>('.template-drawer-sidebar [aria-label="取消批量选择"]')!
-            .getBoundingClientRect().height,
-        ),
-    )
-    for (const height of targets) {
-      expect(height).toBeGreaterThanOrEqual(44 - geometryEpsilon)
-    }
-    // 抽屉里标题承载“已选 N 项”，不能像普通态那样隐藏
-    await expect(page.locator('.template-drawer-sidebar .section-heading h2')).toHaveText(
-      '已选 0 项',
-    )
-
-    await drawer.getByRole('checkbox').first().click()
-    await drawer.getByRole('button', { name: '删除 1 个模板' }).click()
-    await expect(drawer.getByRole('button', { name: '返回选择列表' })).toBeFocused()
-
-    await page.keyboard.press('Escape')
-    await expect(drawer.getByRole('button', { name: '删除 1 个模板' })).toBeVisible()
-    await expect(drawer).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(drawer.getByRole('button', { name: '批量选择模板' })).toBeVisible()
-    await expect(drawer).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(drawer).toBeHidden()
-  })
-
   test('160px 模板栏下三态不裁切，窄栏页脚与标题改用紧凑排版', async ({ page }) => {
     await seedTemplates(page, 100)
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -1324,105 +1272,4 @@ test.describe('模板、保存与复制', () => {
       )
       .toBe('row')
   })
-})
-
-for (const viewport of [
-  { width: 320, height: 568 },
-  { width: 390, height: 844 },
-  { width: 800, height: 600 },
-]) {
-  test(`窄屏 ${viewport.width}px 提供模板抽屉并沿用工作台曲线`, async ({ page }) => {
-    await page.setViewportSize(viewport)
-    await openEditor(page)
-
-    const trigger = page.getByRole('button', { name: '打开模板抽屉' })
-    await expect(trigger).toBeVisible()
-    await trigger.click()
-
-    const drawer = page.getByRole('dialog', { name: '模板' })
-    await expect(drawer).toBeVisible()
-    await expect(page.locator('.template-drawer-sidebar .template-select')).toHaveCount(1)
-    await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('hidden')
-
-    const layout = await page.evaluate(() => {
-      const drawer = document.querySelector<HTMLElement>('.template-drawer')!
-      const header = document.querySelector<HTMLElement>('.template-drawer-header')!
-      const close = document.querySelector<HTMLElement>('.template-drawer-close')!
-      const drawerStyle = getComputedStyle(drawer)
-      const closeRect = close.getBoundingClientRect()
-      // 关闭按钮的视觉方块由 ::before 画在 44×44 命中区的中心
-      const visual = getComputedStyle(close, '::before')
-      return {
-        width: drawer.getBoundingClientRect().width,
-        fits: document.documentElement.scrollWidth <= window.innerWidth,
-        transition: drawerStyle.transition,
-        radius: drawerStyle.borderTopRightRadius,
-        borderRight: drawerStyle.borderRightWidth,
-        shadow: drawerStyle.boxShadow,
-        headerHeight: header.getBoundingClientRect().height,
-        headerBackground: getComputedStyle(header).backgroundColor,
-        closeWidth: closeRect.width,
-        visualWidth: visual.width,
-        visualHeight: visual.height,
-        touchTargets: [
-          '.template-drawer-close',
-          '.template-drawer-sidebar .section-heading-actions > button',
-          '.template-drawer-sidebar .template-select',
-        ].map((selector) => {
-          const rect = document.querySelector<HTMLElement>(selector)!.getBoundingClientRect()
-          return { width: rect.width, height: rect.height }
-        }),
-      }
-    })
-    expect(layout.width).toBeLessThanOrEqual(viewport.width)
-    expect(layout.fits).toBe(true)
-    expect(layout.transition).toContain('cubic-bezier')
-    // 抽屉是内容族卡片——右侧 12 圆角、不画右描边、保留侧向投影，
-    // 头部 56 且不铺色带，关闭按钮视觉 24、命中区仍是 44。
-    expect(layout.radius).toBe('12px')
-    expect(layout.borderRight).toBe('0px')
-    expect(layout.shadow).not.toBe('none')
-    expect(layout.headerHeight).toBeCloseTo(56, 0)
-    expect(layout.headerBackground).toBe('rgba(0, 0, 0, 0)')
-    expect(layout.closeWidth).toBeGreaterThanOrEqual(44 - geometryEpsilon)
-    expect(layout.visualWidth).toBe('24px')
-    expect(layout.visualHeight).toBe('24px')
-    for (const target of layout.touchTargets) {
-      expect(target.width).toBeGreaterThanOrEqual(44 - geometryEpsilon)
-      expect(target.height).toBeGreaterThanOrEqual(44 - geometryEpsilon)
-    }
-
-    const more = drawer.getByRole('button', { name: '更多操作：默认示例' })
-    await more.click()
-    const actionMenu = page.locator('#template-action-menu')
-    await expect(actionMenu).toBeVisible()
-    await expect(actionMenu.getByRole('button', { name: '复制模板：默认示例' })).toBeVisible()
-    await actionMenu.getByRole('button', { name: '复制模板：默认示例' }).click()
-    await expect(actionMenu).toHaveCount(0)
-
-    await page.keyboard.press('Tab')
-    expect(
-      await page.evaluate(() => document.activeElement?.closest('.template-drawer') !== null),
-    ).toBe(true)
-
-    await page.keyboard.press('Escape')
-    await expect(drawer).toBeHidden()
-    await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('')
-    await expect(trigger).toBeFocused()
-  })
-}
-
-test('窄屏选择模板后关闭抽屉，桌面不显示窄屏入口', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await openEditor(page)
-  await page.getByRole('button', { name: '打开模板抽屉' }).click()
-  await page.getByRole('button', { name: '新建模板' }).click()
-  await expect(page.getByRole('dialog', { name: '模板' })).toBeVisible()
-  await page.getByRole('button', { name: '未命名模板', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: '模板' })).toBeHidden()
-  await expect(page.locator('.template-item.is-active .template-select')).toHaveText('未命名模板')
-
-  await page.setViewportSize({ width: 820, height: 700 })
-  await expect(page.getByRole('button', { name: '打开模板抽屉' })).toBeHidden()
-  await expect(page.locator('.workspace > .template-sidebar')).toBeVisible()
 })
