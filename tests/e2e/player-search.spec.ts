@@ -62,6 +62,16 @@ async function openSearch(page: Page) {
   const dialog = page.getByRole('dialog', { name: '玩家搜索' })
   await expect(dialog).toBeVisible()
   await expect(input).toBeFocused()
+  // 入场期间面板仍带 4px 位移和透明度过渡，几何断言要等它真正落位
+  // （低动态下过渡只有 0.01ms，类名移除与样式生效可能隔一帧）。
+  await expect
+    .poll(() =>
+      dialog.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return style.opacity === '1' && style.transform === 'none'
+      }),
+    )
+    .toBe(true)
   return dialog
 }
 
@@ -97,6 +107,68 @@ test('玩家搜索面板的左右边缘与宽度跟随顶栏搜索框', async ({
   expect(widePanelBox).not.toBeNull()
   expect(widePanelBox!.x).toBeGreaterThanOrEqual(0)
   expect(widePanelBox!.x + widePanelBox!.width).toBeLessThanOrEqual(2560)
+})
+
+test('玩家搜索面板从搜索框下缘淡入并向下滑出 4px', async ({ page }) => {
+  await openEditor(page)
+
+  const motion = await page.evaluate(async () => {
+    const input = document.querySelector<HTMLInputElement>('.header-search input')!
+    input.click()
+    await Promise.resolve()
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    )
+    const panel = document.querySelector<HTMLElement>('#player-search-panel')!
+    const transitions = panel
+      .getAnimations()
+      .filter((item): item is CSSTransition => item instanceof CSSTransition)
+    if (transitions.length < 2) throw new Error('玩家搜索面板进入过渡未启动')
+    for (const animation of transitions) animation.currentTime = 0
+    return {
+      durations: transitions.map((animation) => animation.effect?.getTiming().duration),
+      easings: transitions.map((animation) => animation.effect?.getTiming().easing),
+      properties: transitions.map((animation) => animation.transitionProperty),
+      startOpacity: getComputedStyle(panel).opacity,
+      startTransform: getComputedStyle(panel).transform,
+      inputBottom: input.getBoundingClientRect().bottom,
+      startTop: panel.getBoundingClientRect().top,
+    }
+  })
+
+  // 进入取浮层统一的 260ms 与 --ease；位移镜像退出时的 4px。
+  expect(motion.durations).toEqual(expect.arrayContaining([260]))
+  expect(motion.easings).toEqual(expect.arrayContaining(['cubic-bezier(0.22, 1, 0.36, 1)']))
+  expect(motion.properties).toEqual(expect.arrayContaining(['opacity', 'transform']))
+  expect(motion.startOpacity).toBe('0')
+  expect(motion.startTransform).not.toBe('none')
+  expect(motion.inputBottom - motion.startTop).toBeCloseTo(4, 0)
+})
+
+test('低动态效果下玩家搜索面板直接落位', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openEditor(page)
+  // 低动态效果把入场时长令牌压到 0.01ms，面板只引用令牌即可即时落位。
+  expect(
+    await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--dur-3').trim(),
+    ),
+  ).toBe('0.01ms')
+  const dialog = await openSearch(page)
+
+  const state = await dialog.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    const input = document.querySelector('.header-search input')!.getBoundingClientRect()
+    const style = getComputedStyle(element)
+    return {
+      opacity: style.opacity,
+      transform: style.transform,
+      topGap: Math.abs(rect.top - input.bottom),
+    }
+  })
+  expect(state.opacity).toBe('1')
+  expect(state.transform).toBe('none')
+  expect(state.topGap).toBeLessThanOrEqual(1)
 })
 
 test('搜索模式共用一个滑块，滑块位置与选中项对齐', async ({ page }) => {
@@ -174,6 +246,16 @@ test('指针切换模式后搜索框不显示键盘焦点环，键盘回到搜�
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Tab')
   await expect(input).toBeFocused()
+  // 描边颜色有 --dur-1 过渡：先等键盘焦点规则生效，再等描边离开强调色，
+  // 否则会读到过渡第一帧的强调色，看起来像描边和焦点环叠成了双层。
+  await expect
+    .poll(() =>
+      input.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return style.outlineStyle === 'solid' && style.borderTopColor !== style.outlineColor
+      }),
+    )
+    .toBe(true)
   const keyboardOutline = await outline()
   expect(keyboardOutline.style).toBe('solid')
   expect(keyboardOutline.width).toBe('2px')
@@ -258,7 +340,7 @@ test('玩家搜索面板完整呈现子集数据、分页、国旗、复制与�
   expect(panelStyle.borderWidth).toBe('1px')
   expect(Math.abs(panelStyle.top - panelStyle.inputBottom)).toBeLessThanOrEqual(1)
   expect(Math.abs(panelStyle.width - panelStyle.inputWidth)).toBeLessThanOrEqual(1)
-  // 没有入场动画：打开后立即是完全不透明的最终状态。
+  // 入场动画已结束：面板完全落位且不透明。
   expect(panelStyle.opacity).toBe('1')
   await page.locator('.header-search input').fill('chocomin')
   await expect(dialog.locator('.player-result')).toHaveCount(4)
