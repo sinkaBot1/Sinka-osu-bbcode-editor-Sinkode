@@ -20,7 +20,6 @@ import {
   Music2,
   Moon,
   Palette,
-  PanelLeft,
   Quote,
   Redo2,
   ScanLine,
@@ -50,13 +49,7 @@ import {
   createPreviewScheduler,
   shouldFollowIndicator,
 } from '../preview'
-import {
-  CopyButton,
-  SaveStatus,
-  TemplateDrawer,
-  TemplateSidebar,
-  useWorkspaceStore,
-} from '../templates'
+import { CopyButton, SaveStatus, TemplateSidebar, useWorkspaceStore } from '../templates'
 import { HelpPanel } from '../help'
 import { PlayerSearchPanel } from '../players'
 import { THEMES } from '../templates/storage/types'
@@ -138,11 +131,12 @@ const indicatorReadout = computed(() =>
   indicatorLine.value === null ? '第 — 行' : `第 ${indicatorLine.value} 行`,
 )
 const activeTemplateName = computed(() => workspace.activeTemplate?.name ?? '未命名模板')
+const templateMinWidth = 160
+const templateMaxWidth = 360
 const templateWidth = ref(210)
 const templateSidebarOpen = ref(true)
-const mobileTemplateDrawerOpen = ref(false)
 const templateColumnWidth = computed(() =>
-  templateSidebarOpen.value ? Math.min(templateWidth.value, templateMaxWidth.value) : 48,
+  templateSidebarOpen.value ? Math.min(templateWidth.value, templateMaxWidth) : 48,
 )
 const layoutResizing = ref(false)
 const editorWidth = ref(50)
@@ -160,23 +154,13 @@ function measuredWorkspaceWidth() {
 
 function splitMetrics(templateColumn = templateColumnWidth.value) {
   const splitWidth = Math.max(0, measuredWorkspaceWidth() - templateColumn - resizeHandleGap)
-  const editorMinPx =
-    splitWidth >= desktopEditorMinPx + desktopPreviewMinPx
-      ? desktopEditorMinPx
-      : Math.max(180, Math.floor(splitWidth * 0.42))
-  const previewMinPx =
-    splitWidth >= desktopEditorMinPx + desktopPreviewMinPx
-      ? desktopPreviewMinPx
-      : Math.max(220, Math.floor(splitWidth * 0.42))
-  const minEditorPercent = Math.max(30, (editorMinPx / Math.max(splitWidth, 1)) * 100)
+  const minEditorPercent = Math.max(30, (desktopEditorMinPx / Math.max(splitWidth, 1)) * 100)
   const maxEditorPercent = Math.min(
     70,
-    ((splitWidth - previewMinPx) / Math.max(splitWidth, 1)) * 100,
+    ((splitWidth - desktopPreviewMinPx) / Math.max(splitWidth, 1)) * 100,
   )
   return {
     splitWidth,
-    editorMinPx,
-    previewMinPx,
     minEditorPercent: Math.min(minEditorPercent, maxEditorPercent),
     maxEditorPercent: Math.max(minEditorPercent, maxEditorPercent),
   }
@@ -190,19 +174,7 @@ const editorTrackWidth = computed(() => {
   )
   return Math.max(
     0,
-    Math.min(metrics.splitWidth - metrics.previewMinPx, (metrics.splitWidth * percent) / 100),
-  )
-})
-
-const templateMinWidth = 160
-const templateMaxWidth = computed(() => {
-  const metrics = splitMetrics(templateMinWidth)
-  return Math.max(
-    templateMinWidth,
-    Math.min(
-      360,
-      measuredWorkspaceWidth() - resizeHandleGap - metrics.editorMinPx - metrics.previewMinPx,
-    ),
+    Math.min(metrics.splitWidth - desktopPreviewMinPx, (metrics.splitWidth * percent) / 100),
   )
 })
 
@@ -302,13 +274,9 @@ function focusIndicatorToggle() {
 }
 
 async function handleSelectTemplate(id: string) {
-  if (id === workspace.activeTemplateId) {
-    mobileTemplateDrawerOpen.value = false
-    return
-  }
+  if (id === workspace.activeTemplateId) return
   await workspace.selectTemplate(id)
   replaceDocument(workspace.activeTemplate?.content ?? '')
-  mobileTemplateDrawerOpen.value = false
 }
 
 async function handleCreateTemplate() {
@@ -380,7 +348,7 @@ function resize(event: PointerEvent) {
       : event.clientX - resizing.start
   if (resizing.type === 'template') {
     templateWidth.value = Math.min(
-      templateMaxWidth.value,
+      templateMaxWidth,
       Math.max(templateMinWidth, resizing.value + delta),
     )
   } else if (resizing.type === 'editor') {
@@ -405,9 +373,9 @@ function resizeByKeyboard(type: 'template' | 'editor' | 'diagnostics', event: Ke
       event.key === 'Home'
         ? templateMinWidth
         : event.key === 'End'
-          ? templateMaxWidth.value
+          ? templateMaxWidth
           : templateWidth.value + direction * 10
-    templateWidth.value = Math.min(templateMaxWidth.value, Math.max(templateMinWidth, next))
+    templateWidth.value = Math.min(templateMaxWidth, Math.max(templateMinWidth, next))
     return
   }
 
@@ -698,14 +666,6 @@ function toggleTemplateSidebar() {
   templateSidebarOpen.value = !templateSidebarOpen.value
 }
 
-function openMobileTemplateDrawer() {
-  mobileTemplateDrawerOpen.value = true
-}
-
-function closeMobileTemplateDrawer() {
-  mobileTemplateDrawerOpen.value = false
-}
-
 function updateThemePopoverPlacement() {
   const button = themeButtonElement.value
   if (!button) return
@@ -859,10 +819,7 @@ function handleThemeKeydown(event: KeyboardEvent) {
 function handleWindowResize() {
   updateThemePopoverPlacement()
   if (toolbarMoreOpen.value) updateToolbarMorePlacement()
-  if (!playerSearchOpen.value) return
-  // 顶栏搜索框在 ≤800px 隐藏，面板没有锚点，跟随关闭；其余宽度重测中心点。
-  if (window.innerWidth <= 800) closePlayerSearch(false)
-  else updatePlayerSearchPanelPlacement()
+  if (playerSearchOpen.value) updatePlayerSearchPanelPlacement()
 }
 
 function toggleHeader() {
@@ -1035,8 +992,6 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
       class="header-dock"
       :class="{ 'is-collapsed': !headerOpen }"
       :style="{ '--header-expanded-height': `${expandedHeaderHeight}px` }"
-      :aria-hidden="mobileTemplateDrawerOpen"
-      :inert="mobileTemplateDrawerOpen"
     >
       <div
         id="app-header-content"
@@ -1161,8 +1116,6 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
       class="workspace"
       :class="{ 'is-resizing': layoutResizing }"
       aria-label="BBCode 编辑工作区"
-      :aria-hidden="mobileTemplateDrawerOpen"
-      :inert="mobileTemplateDrawerOpen"
       :style="{
         '--template-width': `${templateColumnWidth}px`,
         '--editor-width': `${editorWidth}%`,
@@ -1205,17 +1158,6 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
         <div class="panel-header">
           <span class="panel-title">{{ activeTemplateName }}</span>
           <div class="panel-header-actions">
-            <button
-              class="mobile-template-trigger"
-              type="button"
-              aria-label="打开模板抽屉"
-              title="打开模板抽屉"
-              :aria-expanded="mobileTemplateDrawerOpen"
-              aria-controls="template-drawer-title"
-              @click="openMobileTemplateDrawer"
-            >
-              <PanelLeft :size="16" :stroke-width="2" aria-hidden="true" />
-            </button>
             <CopyButton :source="snapshot.source" />
           </div>
         </div>
@@ -1488,20 +1430,6 @@ function diagnosticLocation(item: (typeof diagnostics.value)[number]) {
         <p class="theme-note">主题会记住你的选择，下次打开自动恢复。</p>
       </section>
     </Transition>
-
-    <TemplateDrawer
-      :templates="workspace.templates"
-      :active-template-id="workspace.activeTemplateId"
-      :open="mobileTemplateDrawerOpen"
-      :delete-templates="handleDeleteTemplates"
-      @close="closeMobileTemplateDrawer"
-      @select="handleSelectTemplate"
-      @create="handleCreateTemplate"
-      @rename="handleRenameTemplate"
-      @duplicate="handleDuplicateTemplate"
-      @delete="handleDeleteTemplate"
-      @restore="handleRestoreExample"
-    />
 
     <!-- 开场动画：done 事件触发后 v-if 摘掉组件，归还焦点与交互 -->
     <SplashScreen v-if="showSplash" @done="showSplash = false" />

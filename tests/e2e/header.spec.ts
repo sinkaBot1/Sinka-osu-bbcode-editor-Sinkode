@@ -396,7 +396,7 @@ test('顶栏提供 GitHub 仓库入口，图标与上游客标志一致', async 
   expect(await page.evaluate(() => window.location.href)).toContain('127.0.0.1')
 })
 
-for (const width of [320, 390, 820, 1440]) {
+for (const width of [1024, 1440, 2560]) {
   test(`头栏在 ${width}px 下不重叠，操作区域达到 44px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await installNetworkIsolation(page)
@@ -405,6 +405,9 @@ for (const width of [320, 390, 820, 1440]) {
     await expect(header.getByRole('button', { name: '主题', exact: true })).toBeVisible()
     const geometry = await header.evaluate((element) => {
       const brand = element.querySelector('.app-header-brand')!.getBoundingClientRect()
+      const brandLink = element
+        .querySelector('.app-header-brand .brand-link')!
+        .getBoundingClientRect()
       const actions = element.querySelector('.app-header-actions')!.getBoundingClientRect()
       const logos = [
         ...element.querySelectorAll<HTMLElement>(
@@ -412,14 +415,13 @@ for (const width of [320, 390, 820, 1440]) {
         ),
       ]
       const [symbol, wordmark] = logos.map((logo) => logo.getBoundingClientRect())
-      const wordmarkDisplay = logos[1] ? getComputedStyle(logos[1]).display : 'none'
       return {
         fits: element.scrollWidth <= element.clientWidth,
         separated: brand.right <= actions.left || brand.bottom <= actions.top,
+        brandLinkHeight: brandLink.height,
         logosLoaded: logos
           .filter((logo) => logo.getBoundingClientRect().width > 0)
           .every((logo) => getComputedStyle(logo).maskImage !== 'none'),
-        wordmarkHidden: wordmarkDisplay === 'none' || wordmark.width === 0,
         symbolVisible: symbol.width > 0 && symbol.height > 0,
         logosSideBySide: symbol.right < wordmark.left,
         logoCenterDelta: Math.abs(
@@ -444,16 +446,11 @@ for (const width of [320, 390, 820, 1440]) {
     })
     expect(geometry.fits).toBe(true)
     expect(geometry.separated).toBe(true)
+    expect(geometry.brandLinkHeight).toBeGreaterThanOrEqual(44)
     expect(geometry.logosLoaded).toBe(true)
     expect(geometry.symbolVisible).toBe(true)
-    if (width <= 359) {
-      // 极窄屏只保留品牌符号，让三个动作入口留在同一行（顶栏高度保持 56，不换行）
-      expect(geometry.wordmarkHidden).toBe(true)
-    } else {
-      expect(geometry.wordmarkHidden).toBe(false)
-      expect(geometry.logosSideBySide).toBe(true)
-      expect(geometry.logoCenterDelta).toBeLessThanOrEqual(2)
-    }
+    expect(geometry.logosSideBySide).toBe(true)
+    expect(geometry.logoCenterDelta).toBeLessThanOrEqual(2)
     for (const button of geometry.buttons) {
       expect(button.width).toBeGreaterThanOrEqual(44)
       expect(button.height).toBeGreaterThanOrEqual(44)
@@ -469,7 +466,7 @@ for (const width of [320, 390, 820, 1440]) {
   })
 }
 
-for (const width of [320, 1440]) {
+for (const width of [1024, 1440]) {
   test(`头栏在 ${width}px 可沿曲线收起并重新展开`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await installNetworkIsolation(page)
@@ -603,7 +600,7 @@ test('头栏沿用侧边栏的快速曲线，内容同步上移淡出', async ({
   expect(motion.contentFaded).toBe(true)
 })
 
-test('极窄屏顶栏保持单行 56px，收起后再展开高度不变', async ({ page }) => {
+test('最低支持宽度下顶栏保持单行 56px，收起后再展开高度不变', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await installNetworkIsolation(page)
   await page.goto('/')
@@ -618,8 +615,8 @@ test('极窄屏顶栏保持单行 56px，收起后再展开高度不变', async 
     .poll(() => dock.evaluate((element) => element.getBoundingClientRect().height))
     .toBeLessThan(1)
 
-  // 收起期间切到极窄屏：顶栏不换行，展开高度仍是固定的一档
-  await page.setViewportSize({ width: 320, height: 900 })
+  // 收起期间切到最低支持宽度：顶栏不换行，展开高度仍是固定的一档
+  await page.setViewportSize({ width: 1024, height: 900 })
   await expect
     .poll(() =>
       page.locator('.app-header').evaluate((element) => element.getBoundingClientRect().height),

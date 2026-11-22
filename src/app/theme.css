@@ -93,8 +93,6 @@
   --scrollbar-thumb: #586273;
   --scrollbar-thumb-hover: #738198;
   --shadow-overlay: 0 8px 20px rgb(0 0 0 / 35%);
-  --shadow-drawer: 12px 0 28px rgb(0 0 0 / 28%);
-  --color-drawer-scrim: rgb(0 0 0 / 48%);
 
   --osu-profile-content-max-width: 890px;
 }
@@ -186,8 +184,6 @@
   --scrollbar-thumb: #586273;
   --scrollbar-thumb-hover: #738198;
   --shadow-overlay: 0 8px 20px rgb(0 0 0 / 35%);
-  --shadow-drawer: 12px 0 28px rgb(0 0 0 / 28%);
-  --color-drawer-scrim: rgb(0 0 0 / 48%);
 }
 
 /* 主题块：Claucode（浅色）。取自 Claude 设计系统的暖奶油底色 + 珊瑚强调色 +
@@ -279,8 +275,6 @@
   --scrollbar-thumb: #c0b4a0;
   --scrollbar-thumb-hover: #a89880;
   --shadow-overlay: 0 8px 20px rgb(20 20 19 / 12%);
-  --shadow-drawer: 12px 0 28px rgb(20 20 19 / 10%);
-  --color-drawer-scrim: rgb(20 20 19 / 32%);
 }
 
 /* 主题块：Hollowcode（深色，琥珀金）。灵感来自绝区零的 Hollow Zero 界面——
@@ -368,8 +362,6 @@
   --scrollbar-thumb: #3a4255;
   --scrollbar-thumb-hover: #4e5a70;
   --shadow-overlay: 0 8px 20px rgb(0 0 0 / 45%);
-  --shadow-drawer: 12px 0 28px rgb(0 0 0 / 35%);
-  --color-drawer-scrim: rgb(0 0 0 / 55%);
 }
 
 /* 主题切换的圆揭示：新配色以顶栏「主题」按钮为圆心向四周扩散，
@@ -439,7 +431,7 @@ html.is-theme-revealing * {
 }
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: 1024px;
   min-height: 100vh;
   overflow: hidden;
 }
@@ -448,7 +440,7 @@ button {
 }
 /* 键盘焦点环只在这里定义一次。
    容器用白名单而不是 .app-shell 一把罩住：预览正文在 .preview-content 里，它有自己的
-   与上游对齐的排版，焦点环必须保持浏览器默认。模板操作菜单与抽屉 Teleport 到 body，
+   与上游对齐的排版，焦点环必须保持浏览器默认。模板操作菜单 Teleport 到 body，
    所以按类名单独列出。四处保留本地写法：品牌入口外扩 4px；模板菜单条目、编辑器工具栏
    按钮与溢出条目用 2px 内缩（环会被栏边裁掉）；输入框继续用 :focus，点击也要看得见。 */
 :where(
@@ -460,7 +452,6 @@ button {
     .status-bar,
     .help-panel,
     .theme-popover,
-    .template-drawer,
     .template-action-menu
   )
   :where(button, a[href], [tabindex]):focus-visible {
@@ -621,6 +612,7 @@ h2 {
 }
 .brand-link {
   display: flex;
+  min-height: var(--control-lg);
   flex: 0 0 auto;
   align-items: center;
   gap: 10px;
@@ -648,7 +640,7 @@ h2 {
   -webkit-mask-image: url('./assets/sinkode-wordmark.png');
   mask-image: url('./assets/sinkode-wordmark.png');
 }
-/* 顶栏玩家搜索框：宽度基准写死 80%，品牌与动作区占位后自动收缩，窄屏整块隐藏。
+/* 顶栏玩家搜索框：宽度基准写死 80%，品牌与动作区占位后自动收缩。
    输入框属“浮层轮廓”一类：静止是结构线；指针聚焦只把描边转成强调色，
    键盘聚焦时描边回到结构线并只加 2px 焦点环，两种提示不叠加。 */
 .header-search {
@@ -1011,25 +1003,6 @@ h2 {
   align-items: center;
   gap: 10px;
 }
-/* 窄屏的模板入口与编辑面板头同属仪器族：无框、直角，命中区保持 44（触屏唯一入口） */
-.mobile-template-trigger {
-  display: none;
-  width: var(--control-lg);
-  height: var(--control-lg);
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  color: var(--color-text);
-  background: transparent;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.mobile-template-trigger:hover,
-.mobile-template-trigger[aria-expanded='true'] {
-  background: var(--control-hover-background);
-}
 .panel-title {
   max-width: 60%;
   overflow: hidden;
@@ -1192,7 +1165,7 @@ h2 {
 .template-check-row .template-check-name {
   flex: 1 1 auto;
 }
-/* 复选标记：视觉 16 的圆，命中区用伪元素补到 24（窄屏抽屉里整行按钮已经是 44 高）。
+/* 复选标记：视觉 16 的圆，命中区用伪元素补到 24。
    选中态是强调色实底加 11px、笔画 3 的对勾，未选中只留 1px 次级色描边。 */
 .template-check {
   position: relative;
@@ -1645,8 +1618,15 @@ h2 {
 }
 .save-status {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: var(--space-3);
+}
+.save-status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .save-status-dot {
   flex: 0 0 auto;
@@ -1673,6 +1653,7 @@ h2 {
   flex-direction: column;
   min-height: 0;
   border-right: 1px solid var(--color-border);
+  container-type: inline-size;
 }
 .preview-panel {
   display: flex;
@@ -1681,7 +1662,7 @@ h2 {
 }
 .panel-header {
   /* 面板头与顶栏同面：下边界由编辑面/画布的面差承担，不画色带与描边。
-     高度按 --panel-head-h 40px；窄屏的模板抽屉入口仍是 44 的触控方块，会把它撑到 44。 */
+     高度按 --panel-head-h 40px。 */
   min-height: var(--panel-head-h);
   padding: 0 14px;
   background: var(--surface-chrome);
@@ -1711,7 +1692,7 @@ h2 {
 }
 /* 面板头的源码行指示线开关：28px 高的仪器族图标加文字按钮，落在 70px 预留区左缘。
    文字取完整名称的末四字，和 aria-label「显示源码行指示线」保持包含关系；
-   静止无框、只占文字宽度，窄屏也不与读数挤行。 */
+   静止无框、只占文字宽度，不与读数挤行。 */
 .panel-indicator-toggle {
   display: inline-flex;
   align-items: center;
@@ -1874,7 +1855,7 @@ h2 {
   z-index: var(--z-overlay);
   display: grid;
   gap: var(--space-2);
-  width: min(260px, calc(100vw - 24px));
+  width: 260px;
   max-height: min(420px, 60vh);
   overflow-y: auto;
   padding: var(--space-2) 0;
@@ -2124,6 +2105,29 @@ h2 {
 }
 .status-bar > span {
   white-space: nowrap;
+}
+.status-bar > * {
+  flex-shrink: 0;
+}
+/* 保存状态可以收缩：编辑列极窄时用省略号保留一行，完整文案放在 title 里。 */
+.status-bar .save-status {
+  flex-shrink: 1;
+}
+/* 状态栏按编辑列宽度收敛：放不下时先去掉与预览面板头重复的渲染状态，
+   仍放不下时只保留诊断与保存状态；高度始终保持 26px。 */
+@container (max-width: 520px) {
+  .status-bar {
+    gap: 0 var(--space-4);
+    padding: 0 var(--space-4);
+  }
+  .status-bar .render-status {
+    display: none;
+  }
+}
+@container (max-width: 450px) {
+  .status-bar > span:nth-last-child(-n + 2) {
+    display: none;
+  }
 }
 /* 预览画布外包一层定位容器：画布仍负责滚动，扫描线覆盖层不进入滚动内容。 */
 .preview-stage {
@@ -2630,7 +2634,7 @@ h2 {
   top: var(--theme-popover-top, 80px);
   right: var(--theme-popover-right, 22px);
   z-index: var(--z-overlay);
-  width: min(360px, calc(100vw - 24px));
+  width: 360px;
   padding: var(--space-5);
   border: 1px solid var(--line-structure);
   border-radius: var(--r-card);
@@ -2734,8 +2738,7 @@ h2 {
   font-size: var(--text-md);
   font-weight: 600;
 }
-/* 说明最多两行：宁可多占一行，也不要在词语中间砍出省略号。
-   窄屏弹层收窄后由两行截断兜底。 */
+/* 说明最多两行：宁可多占一行，也不要在词语中间砍出省略号。 */
 .theme-option-description {
   display: -webkit-box;
   overflow: hidden;
@@ -2790,240 +2793,6 @@ h2 {
   line-height: 1.4;
 }
 
-/* 窄屏模板抽屉是内容族：抽屉本身就是一块浮起的内容卡片。
-   右侧上下圆角 12，底色取 --surface-content；不画右描边，边界由卡片边缘与投影承担。
-   遮罩保持 --z-panel：模板操作菜单已在 --z-overlay，抽屉抬到同一档会让层级交给 DOM 顺序。 */
-.template-drawer-backdrop {
-  position: fixed;
-  z-index: var(--z-panel);
-  inset: 0;
-  display: flex;
-  align-items: stretch;
-  background: var(--color-drawer-scrim);
-}
-.template-drawer {
-  display: flex;
-  width: min(360px, calc(100vw - 24px));
-  max-width: 100%;
-  min-height: 100%;
-  flex-direction: column;
-  overflow-y: auto;
-  border-radius: 0 var(--r-card) var(--r-card) 0;
-  background: var(--surface-content);
-  /* 内容族里唯一不套 --elevation-content 的投影：左侧抽屉需要侧向偏移，
-     向下偏移的浮层投影在这里读不出方向。 */
-  box-shadow: var(--shadow-drawer);
-}
-.template-drawer-header {
-  display: flex;
-  min-height: var(--panel-head-overlay-h);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-5);
-}
-.template-drawer-header h2 {
-  margin: 0;
-  font-size: var(--text-base);
-  font-weight: 600;
-}
-/* 视觉 24、命中区 44：窄屏抽屉是触屏唯一入口，templates.spec 的 44×44 断言不变。
-   视觉方块用 ::before 画在中心，悬停只在这个 24×24 的中性浮层里亮起。 */
-.template-drawer-close {
-  position: relative;
-  display: inline-grid;
-  width: var(--control-lg);
-  height: var(--control-lg);
-  place-items: center;
-  padding: 0;
-  border: 0;
-  color: var(--color-text);
-  background: transparent;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.template-drawer-close::before {
-  position: absolute;
-  inset: calc((var(--control-lg) - var(--control-xs)) / 2);
-  border-radius: var(--r-row);
-  background: transparent;
-  content: '';
-  transition: background var(--dur-1) ease;
-}
-.template-drawer-close:hover::before {
-  background: var(--state-hover);
-}
-.template-drawer-close svg {
-  position: relative;
-}
-/* 抽屉里的模板栏不是浮起卡片：它已经在一个容器里，圆角与投影由抽屉自己承担（第 3 批）。
-   这里的任务是让卡片外观退回普通区块，同时保住触屏的 44px 命中区。 */
-.template-drawer-sidebar {
-  display: block;
-  min-height: 0;
-  flex: 1 1 auto;
-  overflow: visible;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  padding: var(--space-5) var(--space-6) var(--space-7);
-}
-.template-drawer-sidebar .template-sidebar-toggle {
-  display: none;
-}
-.template-drawer-sidebar .template-sidebar-panel {
-  display: block;
-}
-.template-drawer-sidebar .template-select,
-.template-drawer-sidebar .template-check-row {
-  min-height: var(--control-lg);
-}
-.template-drawer-sidebar .template-row--batch {
-  min-height: var(--control-lg);
-}
-/* 抽屉头已经写着“模板”，普通态把标题藏起来、新建按钮靠右；
-   批量选择与确认态的标题承载“已选 N 项 / 确认删除”，必须可见并靠左。 */
-.template-drawer-sidebar .template-sidebar-panel:not(.is-batch) .section-heading h2 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.template-drawer-sidebar .template-sidebar-panel:not(.is-batch) .section-heading {
-  justify-content: flex-end;
-}
-.template-drawer-sidebar .template-sidebar-main {
-  margin-top: 8px;
-}
-.template-drawer-sidebar .section-heading-actions > button,
-.template-drawer-sidebar .template-rename-actions button,
-.template-drawer-sidebar .template-delete-actions button {
-  min-width: 44px;
-  min-height: 44px;
-}
-.template-drawer-sidebar .template-footer button {
-  min-height: var(--control-lg);
-}
-.template-drawer-enter-active,
-.template-drawer-leave-active {
-  transition: opacity var(--dur-3) var(--ease);
-}
-.template-drawer-enter-active .template-drawer,
-.template-drawer-leave-active .template-drawer {
-  transition: transform var(--dur-3) var(--ease);
-}
-.template-drawer-enter-from,
-.template-drawer-leave-to {
-  opacity: 0;
-}
-.template-drawer-enter-from .template-drawer,
-.template-drawer-leave-to .template-drawer {
-  /* 入场位移 16px：卡片比面板轻，横向滑动不需要那么远 */
-  transform: translateX(calc(var(--space-6) * -1));
-}
-
-@media (max-width: 800px) {
-  .app-header {
-    flex-wrap: nowrap;
-    padding: 0 12px;
-  }
-  .app-header-brand {
-    max-width: 100%;
-  }
-  .header-search {
-    display: none;
-  }
-  .app-header-actions {
-    margin-left: auto;
-  }
-  .workspace {
-    grid-template-columns: 1fr;
-    overflow-y: auto;
-  }
-  /* 单列时开合把手落在编辑器面板头这一侧，同样预留 70px。 */
-  .editor-panel > .panel-header {
-    padding-right: 70px;
-  }
-  /* 预览面板头在单列时不再被把手占用，收回预留并隐藏状态文字，给读数与开关留空间。 */
-  .preview-panel > .panel-header {
-    padding-right: var(--space-5);
-  }
-  .preview-header-actions .panel-status {
-    display: none;
-  }
-  .mobile-template-trigger {
-    display: inline-flex;
-  }
-  .template-sidebar {
-    display: none;
-  }
-  .template-drawer-sidebar {
-    display: block;
-  }
-  .template-action-menu button {
-    min-height: 44px;
-  }
-  .resize-handle-vertical {
-    display: none;
-  }
-  .editor-panel,
-  .preview-panel {
-    min-height: 45vh;
-    border-right: 0;
-  }
-  .preview-panel {
-    border-top: 1px solid var(--color-divider-strong);
-  }
-  /* 窄屏允许换行，高度 44px：两行内容 + 24px 胶囊仍然放得下。 */
-  .status-bar {
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0 var(--space-5);
-    min-height: 44px;
-    padding: var(--space-2) var(--space-4);
-  }
-  .status-bar .diagnostic-count {
-    min-height: var(--control-xs);
-  }
-  .status-bar .save-status {
-    min-height: var(--control-xs);
-  }
-  .status-bar .render-status,
-  .status-bar > span:nth-last-child(-n + 2) {
-    display: none;
-  }
-  .diagnostic-row {
-    grid-template-columns: 18px minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-3);
-    min-height: 52px;
-    padding: var(--space-4);
-  }
-  .diagnostic-row svg {
-    grid-row: 1 / span 2;
-    margin-top: 3px;
-  }
-  .diagnostic-location,
-  .diagnostic-message {
-    grid-column: 2;
-  }
-  .diagnostic-message {
-    white-space: normal;
-    line-height: 1.4;
-  }
-}
-
-/* 极窄屏（≤359px）：顶栏保持单行 56px，只留品牌符号，把宽度让给三个动作入口。
-   如果保留 92px 的字标，320px 下会挤出行高变化，头栏高度就不再是固定的一档。 */
-@media (max-width: 359px) {
-  .app-header-brand .brand-wordmark {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .header-dock,
   .app-header,
@@ -3033,9 +2802,7 @@ h2 {
   .player-search-panel,
   .template-action-menu,
   .diagnostic-panel,
-  .copy-toast,
-  .template-drawer-backdrop,
-  .template-drawer {
+  .copy-toast {
     transition-duration: var(--dur-1);
   }
 
@@ -3060,7 +2827,7 @@ h2 {
   bottom: 0;
   z-index: var(--z-panel);
   display: flex;
-  width: min(380px, calc(100vw - 24px));
+  width: 380px;
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
@@ -3533,13 +3300,6 @@ h2 {
   font-size: var(--text-xs);
 }
 
-@media (max-width: 800px) {
-  .help-panel {
-    top: var(--help-top, 0px);
-    width: min(380px, 100vw);
-  }
-}
-
 /* 玩家搜索面板：紧贴顶栏搜索框下缘的内容族下拉浮层，样式与主题选择器同族。
    非模态：工作台保持可交互，点击面板外或按 Esc 关闭。
    左右边缘与顶栏输入框对齐、同宽，位置由 App.vue 在打开和缩放时测量写入；
@@ -3551,7 +3311,7 @@ h2 {
   left: var(--player-search-panel-left, max(var(--space-7), calc(50% - 360px)));
   z-index: var(--z-overlay);
   display: flex;
-  width: var(--player-search-panel-width, min(720px, calc(100vw - var(--space-7))));
+  width: var(--player-search-panel-width, 720px);
   max-height: min(
     640px,
     calc(
@@ -4138,20 +3898,4 @@ h2 {
 
 .player-profile-empty .player-search-state-text {
   margin-bottom: 0;
-}
-
-@media (max-width: 800px) {
-  .player-search-panel {
-    display: none;
-  }
-}
-
-@media (max-width: 650px) {
-  .player-profile-actions {
-    margin-left: 0;
-  }
-
-  .player-profile-cache-state {
-    margin-left: 0;
-  }
 }

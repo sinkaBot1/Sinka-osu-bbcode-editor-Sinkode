@@ -101,7 +101,6 @@ export function createWorkspaceRepository(
       themeRevealDuration: DEFAULT_THEME_REVEAL_DURATION,
       indicatorEnabled: DEFAULT_INDICATOR_ENABLED,
       indicatorRatio: DEFAULT_INDICATOR_RATIO,
-      lastMobileView: null,
     }
   }
 
@@ -119,7 +118,6 @@ export function createWorkspaceRepository(
       themeRevealDuration: normalizeThemeRevealDuration(workspace.themeRevealDuration),
       indicatorEnabled: normalizeIndicatorEnabled(workspace.indicatorEnabled),
       indicatorRatio: normalizeIndicatorRatio(workspace.indicatorRatio),
-      lastMobileView: workspace.lastMobileView,
     }
   }
 
@@ -235,10 +233,6 @@ export function createWorkspaceRepository(
           settings.indicatorEnabled ?? current?.indicatorEnabled,
         ),
         indicatorRatio: normalizeIndicatorRatio(settings.indicatorRatio ?? current?.indicatorRatio),
-        lastMobileView:
-          settings.lastMobileView !== undefined
-            ? settings.lastMobileView
-            : (current?.lastMobileView ?? null),
       }
       if (!templates.some((template) => template.id === next.activeTemplateId)) {
         next.activeTemplateId = templates[0]?.id ?? ''

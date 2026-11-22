@@ -72,7 +72,7 @@
 ## 环境要求
 
 - **Node.js 22 或更高版本**（同时会得到 `npm`）。Windows、macOS、Linux 均可。
-- 仅支持桌面端浏览器：最新版 Chrome、Edge 或 Firefox。
+- 仅支持桌面端浏览器：最新版 Chrome、Edge 或 Firefox；视口宽度至少 1024px，拓展尺寸为 1024、1440 和 2560。
 - 运行前端不需要其他全局工具、Docker、数据库或账号；Worker 由维护者单独部署。
 
 ## 快速开始

@@ -36,7 +36,6 @@ function createStubRepository(
     themeRevealDuration: DEFAULT_THEME_REVEAL_DURATION,
     indicatorEnabled: DEFAULT_INDICATOR_ENABLED,
     indicatorRatio: DEFAULT_INDICATOR_RATIO,
-    lastMobileView: null,
     activeTemplateId: '',
     ...initial,
   }

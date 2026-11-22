@@ -137,7 +137,7 @@ describe('本地工作区存储（schema v1）', () => {
     expect(workspace.activeTemplateId).toBe(base.templates[0].id)
   })
 
-  it('saveSettings 持久化 activeTemplateId、主题与移动端视图预留字段', async () => {
+  it('saveSettings 持久化 activeTemplateId、主题与指示线设置', async () => {
     const { repository } = makeRepository()
     const base = await repository.load()
     const second = makeRecord({ name: '第二个', createdAt: 2, updatedAt: 2 })
@@ -148,7 +148,6 @@ describe('本地工作区存储（schema v1）', () => {
       themeRevealDuration: 1200,
       indicatorEnabled: true,
       indicatorRatio: 0.25,
-      lastMobileView: 'preview',
     })
 
     const workspace = await repository.load()
@@ -157,7 +156,6 @@ describe('本地工作区存储（schema v1）', () => {
     expect(workspace.themeRevealDuration).toBe(1200)
     expect(workspace.indicatorEnabled).toBe(true)
     expect(workspace.indicatorRatio).toBe(0.25)
-    expect(workspace.lastMobileView).toBe('preview')
   })
 
   it('指示线设置支持显式 false/0，且只改其它字段时保留现值', async () => {
@@ -192,7 +190,6 @@ describe('本地工作区存储（schema v1）', () => {
         activeTemplateId: base.activeTemplateId,
         selectedThemeId: 'darkode',
         themeRevealDuration: 900,
-        lastMobileView: null,
       })
       transaction.oncomplete = () => resolve()
       transaction.onerror = () => reject(transaction.error)
@@ -202,6 +199,54 @@ describe('本地工作区存储（schema v1）', () => {
     const workspace = await repository.load()
     expect(workspace.indicatorEnabled).toBe(DEFAULT_INDICATOR_ENABLED)
     expect(workspace.indicatorRatio).toBe(DEFAULT_INDICATOR_RATIO)
+  })
+
+  it('旧工作区记录里的 lastMobileView 被忽略，保存后不再写回', async () => {
+    const { repository, databaseName } = makeRepository()
+    const base = await repository.load()
+    const openDatabase = () =>
+      new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(databaseName, DATABASE_VERSION)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+
+    const database = await openDatabase()
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction('workspace', 'readwrite')
+      transaction.objectStore('workspace').put({
+        key: 'workspace',
+        schemaVersion: DATABASE_VERSION,
+        activeTemplateId: base.activeTemplateId,
+        selectedThemeId: 'darkode',
+        themeRevealDuration: 900,
+        indicatorEnabled: true,
+        indicatorRatio: 0.8,
+        lastMobileView: 'preview',
+      })
+      transaction.oncomplete = () => resolve()
+      transaction.onerror = () => reject(transaction.error)
+    })
+    database.close()
+
+    const workspace = await repository.load()
+    expect(workspace.indicatorEnabled).toBe(true)
+    expect(workspace.indicatorRatio).toBe(0.8)
+    expect(workspace).not.toHaveProperty('lastMobileView')
+
+    await repository.saveSettings({ selectedThemeId: 'claucode' })
+    const reopened = await openDatabase()
+    const raw = await new Promise<Record<string, unknown>>((resolve, reject) => {
+      const request = reopened
+        .transaction('workspace', 'readonly')
+        .objectStore('workspace')
+        .get('workspace')
+      request.onsuccess = () => resolve(request.result as Record<string, unknown>)
+      request.onerror = () => reject(request.error)
+    })
+    reopened.close()
+    expect(raw).not.toHaveProperty('lastMobileView')
+    expect(raw.selectedThemeId).toBe('claucode')
   })
 
   it('normalizeIndicatorEnabled 只接受布尔值，normalizeIndicatorRatio 收敛到 0–1', () => {

@@ -24,9 +24,16 @@ test('错误诊断区分隔条可以拖动调整高度', async ({ page }) => {
   expect(after).toBeGreaterThan(before)
 })
 
-for (const width of [820, 900, 1440]) {
-  test(`桌面工作区在 ${width}px 下保持两列可见且不横向溢出`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 700 })
+const desktopViewports = [
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+  { width: 2560, height: 1440 },
+] as const
+
+for (const viewport of desktopViewports) {
+  const { width, height } = viewport
+  test(`桌面工作区在 ${width}×${height} 下保持两列可见且不横向溢出`, async ({ page }) => {
+    await page.setViewportSize(viewport)
     await openEmptyEditor(page)
 
     const layout = await page.evaluate(() => {
@@ -34,6 +41,7 @@ for (const width of [820, 900, 1440]) {
       const template = document.querySelector<HTMLElement>('.template-sidebar')!
       const editor = document.querySelector<HTMLElement>('.editor-panel')!
       const preview = document.querySelector<HTMLElement>('.preview-panel')!
+      const statusBar = document.querySelector<HTMLElement>('.status-bar')!
       const workspaceRect = workspace.getBoundingClientRect()
       const templateRect = template.getBoundingClientRect()
       const editorRect = editor.getBoundingClientRect()
@@ -47,19 +55,66 @@ for (const width of [820, 900, 1440]) {
           editorRect.left >= workspaceRect.left && editorRect.right <= workspaceRect.right + 1,
         previewInside:
           previewRect.left >= workspaceRect.left && previewRect.right <= workspaceRect.right + 1,
+        statusBarHeight: Math.round(statusBar.getBoundingClientRect().height),
+        statusBarFits: statusBar.scrollWidth <= statusBar.clientWidth + 1,
+        visibleStatusItems: [...statusBar.children].filter(
+          (child) => getComputedStyle(child).display !== 'none',
+        ).length,
       }
     })
 
     expect(layout.fits).toBe(true)
     expect(layout.templateWidth).toBeGreaterThanOrEqual(160)
-    expect(layout.editorWidth).toBeGreaterThanOrEqual(180)
-    expect(layout.previewWidth).toBeGreaterThanOrEqual(220)
+    expect(layout.editorWidth).toBeGreaterThanOrEqual(240)
+    expect(layout.previewWidth).toBeGreaterThanOrEqual(280)
     expect(layout.editorInside).toBe(true)
     expect(layout.previewInside).toBe(true)
+    expect(layout.statusBarHeight).toBe(26)
+    expect(layout.statusBarFits).toBe(true)
+    // 1024 默认编辑列放不下五项；1440/2560 显示完整状态栏。
+    expect(layout.visibleStatusItems).toBe(width === 1024 ? 2 : 5)
   })
 }
 
-for (const width of [390, 820, 1440]) {
+test('状态栏在最小编辑列与长保存文案下不横向溢出', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', { configurable: true, value: undefined })
+  })
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await openEmptyEditor(page)
+
+  const saveStatus = page.locator('.status-bar .save-status')
+  await expect(saveStatus).toContainText('本地存储不可用，模板不会保存')
+
+  const templateSeparator = page.getByRole('separator', { name: '调整模板栏宽度' })
+  await templateSeparator.focus()
+  await page.keyboard.press('End')
+  const editorSeparator = page.getByRole('separator', { name: '调整编辑器和预览宽度' })
+  await editorSeparator.focus()
+  await page.keyboard.press('Home')
+
+  const metrics = await page.evaluate(() => {
+    const bar = document.querySelector<HTMLElement>('.status-bar')!
+    const save = document.querySelector<HTMLElement>('.save-status')!
+    const editor = document.querySelector<HTMLElement>('.editor-panel')!
+    return {
+      barFits: bar.scrollWidth <= bar.clientWidth + 1,
+      barHeight: Math.round(bar.getBoundingClientRect().height),
+      saveText: save.textContent?.replace(/\s+/g, ' ').trim(),
+      saveTitle: save.getAttribute('title'),
+      saveRight: save.getBoundingClientRect().right,
+      editorRight: editor.getBoundingClientRect().right,
+    }
+  })
+
+  expect(metrics.barFits).toBe(true)
+  expect(metrics.barHeight).toBe(26)
+  expect(metrics.saveText).toBe('本地存储不可用，模板不会保存')
+  expect(metrics.saveTitle).toBe('本地存储不可用，模板不会保存')
+  expect(metrics.saveRight).toBeLessThanOrEqual(metrics.editorRight + 1)
+})
+
+for (const width of [1024, 1440, 2560]) {
   test(`工具栏在 ${width}px 下保持单行、按钮 36×36 且溢出入口与裁切一致`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 })
     await openEmptyEditor(page)
@@ -97,7 +152,7 @@ for (const width of [390, 820, 1440]) {
 }
 
 test('工具栏溢出按钮弹出被裁掉的按钮，支持键盘并可直接执行', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 700 })
+  await page.setViewportSize({ width: 1024, height: 700 })
   const editor = await openEmptyEditor(page)
 
   const more = page.getByRole('button', { name: '更多编辑操作' })
@@ -129,7 +184,7 @@ test('工具栏溢出按钮弹出被裁掉的按钮，支持键盘并可直接�
 })
 
 test('桌面分隔条支持键盘调整并公开动态范围', async ({ page }) => {
-  await page.setViewportSize({ width: 820, height: 700 })
+  await page.setViewportSize({ width: 1024, height: 700 })
   await openEmptyEditor(page)
 
   const separators = page.getByRole('separator')
@@ -160,7 +215,7 @@ test('桌面分隔条支持键盘调整并公开动态范围', async ({ page }) 
 })
 
 test('桌面分隔条支持指针拖动，两列独立滚动且极值后预览仍完整可见', async ({ page }) => {
-  await page.setViewportSize({ width: 820, height: 700 })
+  await page.setViewportSize({ width: 1024, height: 700 })
   const editor = await openEmptyEditor(page)
   const separators = page.getByRole('separator')
   const templateSeparator = separators.nth(0)
@@ -191,7 +246,7 @@ test('桌面分隔条支持指针拖动，两列独立滚动且极值后预览�
     Array.from({ length: 180 }, (_, index) => `[b]第 ${index + 1} 行[/b]`).join('\n'),
   )
   await expect(page.locator('.preview-canvas')).toBeVisible()
-  await expect.poll(() => page.locator('.status-bar .render-status').innerText()).toBe('已更新')
+  await expect.poll(() => page.locator('.preview-panel .panel-status').innerText()).toBe('已更新')
 
   const metrics = await page.evaluate(() => {
     const workspace = document.querySelector<HTMLElement>('.workspace')!
@@ -227,16 +282,14 @@ test('桌面分隔条支持指针拖动，两列独立滚动且极值后预览�
   expect(metrics.pageFits).toBe(true)
 })
 
-for (const width of [800, 820, 1024, 1440]) {
+for (const width of [1024, 1440, 2560]) {
   test(`长错误和长模板名在 ${width}px 下不重叠且不横向溢出`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 })
     const editor = await openEmptyEditor(page)
     await editor.click()
     await page.keyboard.insertText(`[${'unknown-tag-'.repeat(10)}]`)
     await expect(page.locator('.diagnostic-count')).toContainText('个问题')
-    const drawerTrigger = page.getByRole('button', { name: '打开模板抽屉' })
-    if (await drawerTrigger.isVisible()) await drawerTrigger.click()
-    await page.getByRole('button', { name: '更多操作：默认示例' }).filter({ visible: true }).click()
+    await page.getByRole('button', { name: '更多操作：默认示例' }).click()
     await page.getByRole('button', { name: '重命名模板：默认示例' }).click()
     await page.getByLabel('模板名称').fill('模板名称'.repeat(10))
     await page.getByRole('button', { name: '保存', exact: true }).click()
@@ -275,7 +328,7 @@ test('工作区高度受视口约束，页面不滚动且预览画布承担内�
   const editor = await openEmptyEditor(page)
   await editor.click()
   await page.keyboard.insertText(Array.from({ length: 140 }, () => '滚动边界检查').join('\n'))
-  await expect.poll(() => page.locator('.status-bar .render-status').innerText()).toBe('已更新')
+  await expect.poll(() => page.locator('.preview-panel .panel-status').innerText()).toBe('已更新')
 
   const metrics = await page.evaluate(() => {
     const shell = document.querySelector<HTMLElement>('.app-shell')!

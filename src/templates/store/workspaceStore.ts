@@ -7,7 +7,7 @@ import {
   createWorkspaceRepository,
   type WorkspaceRepository,
 } from '../storage/workspaceRepository'
-import type { LocalWorkspace, MobileView, TemplateRecord } from '../storage/types'
+import type { LocalWorkspace, TemplateRecord } from '../storage/types'
 import {
   DEFAULT_INDICATOR_ENABLED,
   DEFAULT_INDICATOR_RATIO,
@@ -42,7 +42,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const themeRevealDuration = ref(DEFAULT_THEME_REVEAL_DURATION)
   const indicatorEnabled = ref(DEFAULT_INDICATOR_ENABLED)
   const indicatorRatio = ref(DEFAULT_INDICATOR_RATIO)
-  const lastMobileView = ref<MobileView | null>(null)
   const loadState = ref<WorkspaceLoadState>('loading')
   const storageAvailable = ref(true)
   const saveState = ref<SaveState>('idle')
@@ -121,7 +120,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     themeRevealDuration.value = normalizeThemeRevealDuration(workspace.themeRevealDuration)
     indicatorEnabled.value = normalizeIndicatorEnabled(workspace.indicatorEnabled)
     indicatorRatio.value = normalizeIndicatorRatio(workspace.indicatorRatio)
-    lastMobileView.value = workspace.lastMobileView
   }
 
   function replaceRecord(record: TemplateRecord) {
@@ -329,7 +327,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     themeRevealDuration,
     indicatorEnabled,
     indicatorRatio,
-    lastMobileView,
     loadState,
     storageAvailable,
     saveState,
