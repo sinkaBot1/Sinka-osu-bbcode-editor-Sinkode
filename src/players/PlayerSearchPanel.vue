@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Check, CircleAlert, Copy, X } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
+import { Check, ChevronLeft, ChevronRight, CircleAlert, Copy, X } from '@lucide/vue'
 import { countGraphemes } from '../shared/text/graphemes'
 import {
   fetchPlayerProfile,
@@ -38,9 +38,11 @@ const MODE_OPTIONS: ReadonlyArray<{ value: PlayerSearchMode; label: string }> = 
 
 const SEARCH_DEBOUNCE_MS = 400
 const FEEDBACK_DURATION_MS = 2000
+const DISPLAY_PAGE_SIZE = 8
 
 const mode = ref<PlayerSearchMode>('name')
 const validationMessage = ref('')
+const panelElement = ref<HTMLElement | null>(null)
 const modesElement = ref<HTMLElement | null>(null)
 const modeThumb = ref({ left: 0, width: 0, ready: false })
 
@@ -50,6 +52,8 @@ const searchResult = ref<PlayerSearchResponse | null>(null)
 const users = ref<PlayerSearchUser[]>([])
 const loadingMore = ref(false)
 const loadMoreError = ref('')
+const displayPage = ref(1)
+const pageLoading = ref(false)
 
 const profileStatus = ref<'idle' | 'loading' | 'ready' | 'empty' | 'error'>('idle')
 const profileError = ref('')
@@ -62,6 +66,7 @@ const inserted = ref(false)
 
 let debounceTimer: ReturnType<typeof setTimeout> | undefined
 let feedbackTimer: ReturnType<typeof setTimeout> | undefined
+let heightSettleTimer: ReturnType<typeof setTimeout> | undefined
 let searchController: AbortController | null = null
 let profileController: AbortController | null = null
 let searchGeneration = 0
@@ -86,13 +91,49 @@ const visibleTotal = computed(() =>
   searchResult.value ? Math.min(searchResult.value.total, 100) : 0,
 )
 
+const totalPages = computed(() => Math.max(1, Math.ceil(visibleTotal.value / DISPLAY_PAGE_SIZE)))
+
+const pageUsers = computed(() => {
+  const start = (displayPage.value - 1) * DISPLAY_PAGE_SIZE
+  return users.value.slice(start, start + DISPLAY_PAGE_SIZE)
+})
+
+const pageItems = computed(() => buildPageItems(displayPage.value, totalPages.value))
+
+const canLoadNextRemotePage = computed(
+  () => Boolean(searchResult.value?.has_more) && (searchResult.value?.page ?? 0) < 5,
+)
+
+const pageLoadingLabel = computed(() => (pageLoading.value ? '正在加载所选的候选页' : ''))
+
+function buildPageItems(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1)
+
+  const start = Math.min(Math.max(current - 1, 1), total - 2)
+  const items: Array<number | 'ellipsis'> = []
+
+  if (start > 2) items.push(1, 'ellipsis')
+  else if (start === 2) items.push(1)
+
+  for (let page = start; page < start + 3; page += 1) items.push(page)
+
+  const end = start + 2
+  if (end < total - 1) items.push('ellipsis', total)
+  else if (end === total - 1) items.push(total)
+
+  return items
+}
+
 const characterCount = computed(() => (profile.value ? countGraphemes(profile.value.raw) : 0))
 const lineCount = computed(() => (profile.value?.raw ? profile.value.raw.split('\n').length : 0))
 
 const searchAnnouncement = computed(() => {
   if (searchStatus.value === 'loading') return '正在搜索玩家'
+  if (pageLoading.value) return pageLoadingLabel.value
   if (searchStatus.value === 'empty') return '未找到匹配的玩家'
-  if (searchStatus.value === 'ready') return `找到 ${users.value.length} 位候选`
+  if (searchStatus.value === 'ready') {
+    return `第 ${displayPage.value} / ${totalPages.value} 页，找到 ${users.value.length} 位候选`
+  }
   return ''
 })
 
@@ -118,12 +159,19 @@ onMounted(() => {
   observeModeThumb()
   window.addEventListener('resize', measureModeThumb)
   if (mode.value === 'name') scheduleNameSearch()
+  // 首帧先锁定自然高度，之后内容变化才能从旧高度开始补间。
+  syncPanelHeight()
+})
+
+onUpdated(() => {
+  syncPanelHeight()
 })
 
 onBeforeUnmount(() => {
   modeResizeObserver?.disconnect()
   modeResizeObserver = undefined
   window.removeEventListener('resize', measureModeThumb)
+  finishPanelHeightTransition()
   cancelDebounce()
   cancelSearch()
   cancelProfile()
@@ -181,6 +229,8 @@ function resetSearchState() {
   searchResult.value = null
   users.value = []
   loadMoreError.value = ''
+  displayPage.value = 1
+  pageLoading.value = false
   resetProfile()
 }
 
@@ -209,6 +259,61 @@ function observeModeThumb() {
   for (const button of track.querySelectorAll<HTMLElement>('.player-search-mode')) {
     modeResizeObserver.observe(button)
   }
+}
+
+// 面板高度由内容决定：候选、状态提示、校验错误和主页原文的出现或消失都会改变
+// 自然高度。每次组件更新后把当前高度与自然高度做一次衔接，让 CSS 的 height 过渡
+// 从眼下的高度补间到新高度，而不是等下一帧整块跳变。
+const PANEL_HEIGHT_SETTLE_MS = 400
+
+function prefersReducedMotion() {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
+function syncPanelHeight() {
+  const element = panelElement.value
+  if (!element) return
+
+  const from = element.getBoundingClientRect().height
+  if (!from) return
+
+  // 暂时回到自动高度，读取内容在最大高度限制下的自然高度。
+  element.style.transition = 'none'
+  element.style.height = 'auto'
+  const natural = element.getBoundingClientRect().height
+  // 先落回本次测量前的像素高度并强制回流，下一句才会成为真正的过渡起点。
+  element.style.height = `${from}px`
+  void element.offsetHeight
+  element.style.transition = ''
+
+  if (Math.abs(natural - from) < 0.5) return
+  if (!prefersReducedMotion()) startPanelHeightTransition()
+  element.style.height = `${natural}px`
+}
+
+// 补间期间面板还在裁切内容，内部滚动条会在中途闪现；先收起，落位后再交还给滚动。
+function startPanelHeightTransition() {
+  const element = panelElement.value
+  if (!element) return
+  element.classList.add('is-resizing-height')
+  if (heightSettleTimer !== undefined) clearTimeout(heightSettleTimer)
+  heightSettleTimer = setTimeout(finishPanelHeightTransition, PANEL_HEIGHT_SETTLE_MS)
+}
+
+function finishPanelHeightTransition() {
+  if (heightSettleTimer !== undefined) {
+    clearTimeout(heightSettleTimer)
+    heightSettleTimer = undefined
+  }
+  panelElement.value?.classList.remove('is-resizing-height')
+}
+
+function handlePanelTransitionEnd(event: TransitionEvent) {
+  if (event.target !== panelElement.value || event.propertyName !== 'height') return
+  finishPanelHeightTransition()
 }
 
 function changeMode(next: PlayerSearchMode) {
@@ -288,11 +393,13 @@ function beginExactRead(identifier: string) {
   searchResult.value = null
   users.value = []
   loadMoreError.value = ''
+  displayPage.value = 1
+  pageLoading.value = false
   activeUserId.value = null
   void loadProfile(identifier, null)
 }
 
-async function runSearch(normalizedQuery: string, page: number, append: boolean) {
+async function runSearch(normalizedQuery: string, page: number, append: boolean): Promise<boolean> {
   const generation = ++searchGeneration
   searchController?.abort()
   const controller = new AbortController()
@@ -306,12 +413,13 @@ async function runSearch(normalizedQuery: string, page: number, append: boolean)
     searchError.value = ''
     searchResult.value = null
     users.value = []
+    displayPage.value = 1
     resetProfile()
   }
 
   try {
     const data = await searchPlayers(normalizedQuery, page, controller.signal)
-    if (generation !== searchGeneration) return
+    if (generation !== searchGeneration) return false
 
     if (append) {
       const existing = new Set(users.value.map((user) => user.id))
@@ -321,14 +429,16 @@ async function runSearch(normalizedQuery: string, page: number, append: boolean)
     }
     searchResult.value = data
     searchStatus.value = users.value.length > 0 ? 'ready' : 'empty'
+    return true
   } catch (error) {
-    if (generation !== searchGeneration || controller.signal.aborted) return
+    if (generation !== searchGeneration || controller.signal.aborted) return false
     if (append) {
       loadMoreError.value = errorText(error, 'search')
     } else {
       searchStatus.value = 'error'
       searchError.value = errorText(error, 'search')
     }
+    return false
   } finally {
     if (generation === searchGeneration) {
       loadingMore.value = false
@@ -337,9 +447,45 @@ async function runSearch(normalizedQuery: string, page: number, append: boolean)
   }
 }
 
-function loadMore() {
-  if (!searchResult.value?.has_more || searchResult.value.page >= 5 || loadingMore.value) return
-  void runSearch(searchResult.value.query, searchResult.value.page + 1, true)
+async function goToPage(page: number) {
+  if (page < 1 || page > totalPages.value || page === displayPage.value || pageLoading.value) {
+    return
+  }
+
+  loadMoreError.value = ''
+  if (users.value.length >= page * DISPLAY_PAGE_SIZE || !canLoadNextRemotePage.value) {
+    displayPage.value = page
+    return
+  }
+
+  pageLoading.value = true
+  try {
+    const ready = await ensurePageLoaded(page)
+    if (ready) displayPage.value = page
+  } finally {
+    pageLoading.value = false
+  }
+}
+
+async function ensurePageLoaded(page: number): Promise<boolean> {
+  const end = page * DISPLAY_PAGE_SIZE
+
+  while (users.value.length < end && canLoadNextRemotePage.value) {
+    const result = searchResult.value
+    if (!result) return false
+
+    const beforePage = result.page
+    const beforeCount = users.value.length
+    const loaded = await runSearch(result.query, beforePage + 1, true)
+    if (!loaded) return false
+
+    const current = searchResult.value
+    if (!current || current.page <= beforePage) return false
+    // 上游已无更多数据、也没有新增候选时停止，避免为填满一页反复请求。
+    if (users.value.length === beforeCount && !canLoadNextRemotePage.value) break
+  }
+
+  return true
 }
 
 function selectCandidate(user: PlayerSearchUser) {
@@ -493,10 +639,12 @@ function errorText(error: unknown, context: 'search' | 'profile') {
 <template>
   <section
     id="player-search-panel"
+    ref="panelElement"
     class="player-search-panel"
     role="dialog"
     aria-modal="false"
     aria-labelledby="player-search-title"
+    @transitionend="handlePanelTransitionEnd"
   >
     <header class="player-search-panel-head">
       <h2 id="player-search-title" class="visually-hidden">玩家搜索</h2>
@@ -545,13 +693,17 @@ function errorText(error: unknown, context: 'search' | 'profile') {
     </p>
 
     <div class="player-search-scroll">
-      <div class="player-search-results" :aria-busy="searchStatus === 'loading' || loadingMore">
+      <div
+        class="player-search-results"
+        :aria-busy="searchStatus === 'loading' || loadingMore || pageLoading"
+      >
         <p class="visually-hidden" role="status">{{ searchAnnouncement }}</p>
 
         <div v-if="searchResult" class="player-search-summary">
           <span class="player-search-summary-main">
             关键词 <code>{{ searchResult.query }}</code> · 第
-            <span class="player-search-number">{{ searchResult.page }}</span> 页 · 共
+            <span class="player-search-number">{{ displayPage }}</span> /
+            <span class="player-search-number">{{ totalPages }}</span> 页 · 共
             <span class="player-search-number">{{ searchResult.total }}</span> 条
           </span>
           <span v-if="searchResult.truncated" class="player-search-summary-warning">
@@ -560,10 +712,6 @@ function errorText(error: unknown, context: 'search' | 'profile') {
           <span class="player-search-summary-cached">
             {{ searchResult.cached ? '缓存' : '实时' }}
           </span>
-          <span class="player-search-summary-state">
-            {{ searchResult.has_more ? '还有下一页' : '已到最后一页' }}
-          </span>
-          <span v-if="!searchResult.truncated" class="player-search-summary-state"> 结果完整 </span>
           <span v-if="searchResult.total > 100" class="player-search-summary-count">
             已显示 {{ users.length }} / {{ visibleTotal }}
           </span>
@@ -594,7 +742,7 @@ function errorText(error: unknown, context: 'search' | 'profile') {
 
         <template v-else-if="searchStatus === 'ready'">
           <ul class="player-search-list" aria-label="玩家候选">
-            <li v-for="user in users" :key="user.id">
+            <li v-for="user in pageUsers" :key="user.id">
               <button
                 class="player-result"
                 :class="{ 'is-active': activeUserId === user.id }"
@@ -619,16 +767,50 @@ function errorText(error: unknown, context: 'search' | 'profile') {
           <p v-if="loadMoreError" class="player-search-more-error" role="alert">
             {{ loadMoreError }}
           </p>
-          <div v-if="searchResult?.has_more && searchResult.page < 5" class="player-search-more">
+          <nav v-if="totalPages > 1" class="player-search-pagination" aria-label="搜索结果分页">
             <button
-              class="player-search-more-button"
+              class="player-search-page-step"
               type="button"
-              :disabled="loadingMore"
-              @click="loadMore"
+              :disabled="displayPage <= 1 || pageLoading"
+              @click="goToPage(displayPage - 1)"
             >
-              {{ loadingMore ? '加载中…' : `加载第 ${searchResult.page + 1} 页` }}
+              <ChevronLeft :size="14" :stroke-width="2" aria-hidden="true" />
+              <span>上一页</span>
             </button>
-          </div>
+            <template
+              v-for="(item, index) in pageItems"
+              :key="typeof item === 'number' ? `page-${item}` : `gap-${index}`"
+            >
+              <span
+                v-if="item === 'ellipsis'"
+                class="player-search-page-ellipsis"
+                aria-hidden="true"
+              >
+                …
+              </span>
+              <button
+                v-else
+                class="player-search-page-number"
+                :class="{ 'is-active': item === displayPage }"
+                type="button"
+                :aria-label="`第 ${item} 页`"
+                :aria-current="item === displayPage ? 'page' : undefined"
+                :disabled="pageLoading"
+                @click="goToPage(item)"
+              >
+                {{ item }}
+              </button>
+            </template>
+            <button
+              class="player-search-page-step"
+              type="button"
+              :disabled="displayPage >= totalPages || pageLoading"
+              @click="goToPage(displayPage + 1)"
+            >
+              <span>下一页</span>
+              <ChevronRight :size="14" :stroke-width="2" aria-hidden="true" />
+            </button>
+          </nav>
         </template>
 
         <div v-else class="player-search-state">
