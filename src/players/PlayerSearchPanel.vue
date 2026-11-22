@@ -76,10 +76,10 @@ const inputHint = computed(() => {
   if (mode.value === 'name') {
     const parsed = normalizePlayerNameQuery(props.query)
     if (parsed.ok && parsed.value.value.length === 1) return '再输入 1 个字符即可搜索。'
-    return '用户名按包含匹配，不是拼写纠错；至少输入 2 个字符，按 Enter 可立即搜索。'
+    return '至少输入 2 个字符'
   }
-  if (mode.value === 'id') return '只接受 1–10 位数字，不能以 0 开头；按 Enter 或「读取」直接读取。'
-  return '只接受 https://osu.ppy.sh/users/… 链接；按 Enter 或「读取」直接读取。'
+  if (mode.value === 'id') return '1–10 位数字，不能以 0 开头'
+  return 'https://osu.ppy.sh/users/… 链接'
 })
 
 const visibleTotal = computed(() =>

@@ -3303,8 +3303,8 @@ h2 {
 /* 玩家搜索面板：紧贴顶栏搜索框下缘的内容族下拉浮层，样式与主题选择器同族。
    非模态：工作台保持可交互，点击面板外或按 Esc 关闭。
    左右边缘与顶栏输入框对齐、同宽，位置由 App.vue 在打开和缩放时测量写入；
-   未测量时回退为 720px 居中、距顶栏下缘 4px。面板打开时不播放入场动画，
-   关闭时淡出。内容在面板内纵向滚动。 */
+   未测量时回退为 720px 居中、距顶栏下缘 4px。面板打开时从搜索框下缘向下
+   滑出 4px 并淡入，关闭时向上滑 4px 并淡出；内容在面板内纵向滚动。 */
 .player-search-panel {
   position: fixed;
   top: var(--player-search-panel-top, calc(var(--shell-header-h) + var(--space-2)));
@@ -3330,12 +3330,21 @@ h2 {
   transform-origin: top left;
 }
 
+/* 进入与退出共用同一组属性，位移方向镜像：打开时从搜索框下缘向下落位，
+   关闭时沿原路收回。 */
+.player-search-panel-enter-active {
+  transition:
+    opacity var(--dur-3) var(--ease),
+    transform var(--dur-3) var(--ease);
+}
+
 .player-search-panel-leave-active {
   transition:
     opacity var(--dur-exit) var(--ease),
     transform var(--dur-exit) var(--ease);
 }
 
+.player-search-panel-enter-from,
 .player-search-panel-leave-to {
   opacity: 0;
   transform: translateY(calc(var(--space-2) * -1));
@@ -3528,8 +3537,6 @@ h2 {
 
 .player-search-summary-warning {
   color: var(--color-text);
-  background: var(--state-hover);
-  padding: var(--space-1) var(--space-3);
 }
 
 .player-search-summary-cached,
@@ -3542,7 +3549,7 @@ h2 {
 }
 
 .player-search-state {
-  padding: var(--space-6) 0;
+  padding: var(--space-1) 0;
 }
 
 .player-search-state-mark {
