@@ -627,7 +627,8 @@ function errorText(error: unknown, context: 'search' | 'profile') {
   }
   if (error.code === 'invalid_input') return '输入不符合接口要求，请检查后重试'
   if (error.code === 'upstream_timeout') return '请求超时，请稍后重试'
-  if (error.code === 'upstream_unavailable') return 'Sinkode fetch或 osu! 服务暂时不可用，请稍后重试'
+  if (error.code === 'upstream_unavailable')
+    return 'Sinkode fetch或 osu! 服务暂时不可用，请稍后重试'
   if (error.code === 'network_error') return '无法连接 Sinkode fetch，请检查网络后重试'
   if (error.code === 'invalid_response') return 'Sinkode fetch返回了无法识别的数据，请稍后重试'
   if (error.code === 'invalid_config') return 'Sinkode fetch 地址配置无效，请检查本地配置'
@@ -710,8 +711,7 @@ function errorText(error: unknown, context: 'search' | 'profile') {
           <span v-if="searchResult.truncated" class="player-search-summary-warning">
             仅显示前 100 条，请输入更完整的关键词
           </span>
-          <span class="player-search-summary-cached">
-          </span>
+          <span class="player-search-summary-cached"> </span>
           <span v-if="searchResult.total > 100" class="player-search-summary-count">
             已显示 {{ users.length }} / {{ visibleTotal }}
           </span>
@@ -916,8 +916,7 @@ function errorText(error: unknown, context: 'search' | 'profile') {
                 行数
                 <strong class="player-search-number">{{ lineCount }}</strong>
               </span>
-              <span class="player-profile-cache-state">
-              </span>
+              <span class="player-profile-cache-state"> </span>
             </p>
             <PlayerProfileViewer :raw="profile.raw" />
           </div>
