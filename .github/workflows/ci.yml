@@ -1,6 +1,6 @@
-# 质量检查与 Pages 发布共用一条工作流：
+# 只负责质量检查，不参与发布：
 # - 静态检查/构建与浏览器测试并行，失败点更直观，总耗时也更短；
-# - 只有 main 上的两个检查 job 都通过，才会上传并部署 dist，避免把坏版本发上线；
+# - 发布由独立的 pages.yml 完成，两条工作流互不等待，检查结果不阻止上线；
 # - 第三方 action 固定到完整提交 SHA（项目规则），升级时必须重新核对 SHA。
 name: 质量检查
 
@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 
-# 同一引用只保留最新一次运行：PR 推送取消旧运行；main 不取消，避免打断发布。
+# 同一引用只保留最新一次运行：PR 推送取消旧运行；main 不取消，保留每次推送的检查记录。
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -58,12 +58,6 @@ jobs:
       - name: 构建生产版本
         run: npm run build
 
-      - name: 上传 Pages 产物
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
-        with:
-          path: dist
-
   e2e:
     name: 端到端测试
     runs-on: ubuntu-latest
@@ -98,23 +92,3 @@ jobs:
             playwright-report
           if-no-files-found: ignore
           retention-days: 7
-
-  deploy:
-    name: 部署到 GitHub Pages
-    needs: [checks, e2e]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-
-    permissions:
-      pages: write
-      id-token: write
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
-    steps:
-      - name: 部署站点
-        id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

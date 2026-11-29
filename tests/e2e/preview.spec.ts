@@ -718,7 +718,7 @@ test.describe('安全实时预览', () => {
         src: audio.getAttribute('src'),
       }
     })
-    // 尺寸、字号与进度条形态对应锁定基准的玩家页播放器（docs/compatibility.md 第 5.3 节）。
+    // 尺寸、字号与进度条形态对应锁定基准的玩家页播放器（docs/differences.md 的 D-18）。
     expect(metrics.display).toBe('inline-flex')
     expect(metrics.height).toBe(40)
     expect(metrics.width).toBe(520)

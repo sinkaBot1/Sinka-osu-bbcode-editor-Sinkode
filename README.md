@@ -18,7 +18,7 @@
 
 一个只面向 osu! 个人简介（user page）的网页版 BBCode 编辑器。它把「写 BBCode → 立刻看到接近 osu! 的效果 → 发现语法问题 → 复制到 osu!」放进同一个网页里完成：不需要登录 osu!，不上传草稿；读取玩家公开主页时通过本项目自有 Worker 完成，前端不直接请求 osu! API。
 
-> **兼容范围**：本项目以锁定版本 osu-web 的可观察行为为基准，只覆盖[当前列出的标签](#第一版支持的标签)，不是「支持 osu! 全部标签」的通用 BBCode 工具。已登记的有意差异见[兼容性说明](docs/compatibility.md)。
+> **兼容范围**：本项目以锁定版本 osu-web 的可观察行为为基准，只覆盖[当前列出的标签](#第一版支持的标签)，不是「支持 osu! 全部标签」的通用 BBCode 工具。已登记的有意差异见[兼容差异与基准](docs/differences.md)。
 
 ## 目录
 
@@ -59,7 +59,7 @@
 | 特殊内容 | `code`、`c`、`quote`、`list`、`spoiler`、`spoilerbox` |
 | osu! 相关 | `heading`、`notice`、`box`、`profile` |
 
-现在的版本**不包含**：`[left]`、`[right]`、已废弃的 `[google]`、`[lucky]`、旧版标题写法、云同步、账号登录、媒体上传。范围外标签会按「未知标签」诊断，不会被静默丢弃；标签裁剪与差异见[兼容性说明](docs/compatibility.md) D-06，其他限制见[范围与已知限制](docs/roadmap.md)。
+现在的版本**不包含**：`[left]`、`[right]`、已废弃的 `[google]`、`[lucky]`、旧版标题写法、云同步、账号登录、媒体上传。范围外标签会按「未知标签」诊断，不会被静默丢弃；标签裁剪与差异见[兼容差异与基准](docs/differences.md) D-06，其他限制见[范围与已知限制](docs/roadmap.md)。
 
 ## 隐私与安全
 
@@ -134,14 +134,14 @@ logo/                品牌素材（仅 PNG）
 
 ## 兼容性与许可证边界
 
-- 解析行为以锁定提交 osu-web `61b0a41431395f86ff68fa12744f3266448ec885` 为基准；基准提交、逐项证据路径、宽度测量（正文最大宽度 `890px`）和有意差异记录在[兼容性说明](docs/compatibility.md)。
+- 解析行为以锁定提交 osu-web `61b0a41431395f86ff68fa12744f3266448ec885` 为基准；基准提交、宽度测量（正文最大宽度 `890px`）和有意差异记录在[兼容差异与基准](docs/differences.md)。
 - osu-web 使用 AGPL-3.0，本项目使用 MIT。为保持许可证隔离，本项目**不复制** osu-web 或 MOBE 的任何源码、正则、样式与素材，只用本项目自己的架构独立实现相同的**可观察行为**，并以手工记录的「输入 → 输出」固定样例作为证据。
 - 本项目代码采用 [MIT 许可证](LICENSE)；`logo/` 内的品牌素材属于项目维护者，不随代码许可证一并授予商标使用权。
 
 ## 鸣谢
 
 - **[MOBE](https://github.com/SisypheOvO/MOBE)**：Vue + TypeScript + Vite 这套技术选型，还有补全、实时预览、多模板这些功能的大致思路，都是从它那里来的，谢谢作者 SisypheOvO。标签支持它比这个项目做得全，想要更加完善的编辑器功能推荐用 <https://mobe.sisy.cc/>。
-- **[osu-web](https://github.com/ppy/osu-web)**：做得不一样的地方都写在[兼容性说明](docs/compatibility.md)里。
+- **[osu-web](https://github.com/ppy/osu-web)**：做得不一样的地方都写在[兼容差异与基准](docs/differences.md)里。
 
 ## 参与开发
 
@@ -155,7 +155,7 @@ logo/                品牌素材（仅 PNG）
 按“我想做什么”查文档，完整入口在[文档入口](docs/README.md)。最常打开的这几份：
 
 - [协作规则](AGENTS.md)：改代码前必须遵守的约定，规则冲突时以它为准。
-- [兼容性说明](docs/compatibility.md)：锁定的 osu-web 基准、可观察行为与有意差异。
+- [兼容差异与基准](docs/differences.md)：锁定的 osu-web 基准、关键数值与有意差异。
 - [测试说明](docs/testing.md)：测试分层、六条固定命令、新增固定样例的完整步骤。
 - [范围与已知限制](docs/roadmap.md)：当前范围与已知限制。
 
@@ -165,7 +165,7 @@ logo/                品牌素材（仅 PNG）
 
 - 在线站点：<https://sinkodeosu.site/>（GitHub Pages + 自定义域名，`www` 自动跳转裸域名）。
 - 玩家主页读取由独立部署的 Cloudflare Worker 提供；前端只请求该 Worker，不直接请求 osu! API。
-- 检查与发布都在 [`ci.yml`](.github/workflows/ci.yml)：静态检查/构建与端到端测试并行；只有两者都通过，`main` 才会把 `dist/` 部署到 Pages。Pages 工作流只发布前端，Worker 独立部署。
+- 检查与发布是两条独立工作流：[`ci.yml`](.github/workflows/ci.yml) 在推送和 Pull Request 上跑静态检查/构建与端到端测试；[`pages.yml`](.github/workflows/pages.yml) 在 `main` 推送或手动触发时自行安装、构建并把 `dist/` 发布到 Pages，**不等待 `ci.yml` 的检查结果**。两条工作流都只发布前端，Worker 独立部署。
 - 站点在域名根路径发布，因此 `vite.config.ts` 固定 `base: '/'`；改回 `github.io` 项目页形式时必须同步改成 `/<仓库名>/`，否则线上白屏。
 
 ## 遇到问题
@@ -181,4 +181,4 @@ logo/                品牌素材（仅 PNG）
 | 玩家主页读取失败 | 确认 Worker 已部署且网络可达；玩家不存在、主页受限、限流或超时时按提示处理，稍后可重试 |
 | 玩家搜索没有结果或提示限流 | 玩家名模糊搜索是用户名包含匹配，不是拼写纠错；可换更完整的关键词，或改用玩家 ID / 主页 URL。提示限流时稍后重试，不要连续刷新 |
 
-更多排查入口：[测试说明](docs/testing.md)（测试失败怎么定位）、[兼容性说明](docs/compatibility.md)（预览与 osu! 不一致时）、[范围与已知限制](docs/roadmap.md)（项目范围与已知限制）。
+更多排查入口：[测试说明](docs/testing.md)（测试失败怎么定位）、[兼容差异与基准](docs/differences.md)（预览与 osu! 不一致时）、[范围与已知限制](docs/roadmap.md)（项目范围与已知限制）。

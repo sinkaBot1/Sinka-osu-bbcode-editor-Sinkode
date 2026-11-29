@@ -2280,7 +2280,7 @@ h2 {
 }
 /* [audio] 的终态播放器：osu! 显示阶段先输出原生音频元素，再由站点脚本替换成
    40px 高、最宽 520px 的行内播放条。尺寸、字号和进度条形态按锁定基准记录，
-   颜色按本项目主题令牌取值（见 docs/compatibility.md 的 D-18）。 */
+   颜色按本项目主题令牌取值（见 docs/differences.md 的 D-18）。 */
 .preview-content .bbcode-audio {
   display: inline-flex;
   align-items: center;

@@ -1,6 +1,6 @@
 # 协作规则
 
-本文件只记录当前开发需要遵守的规则。项目范围以 `docs/roadmap.md` 为准，兼容行为以 `docs/compatibility.md` 为准，测试命令和样例流程以 `docs/testing.md` 为准。
+本文件只记录当前开发需要遵守的规则。项目范围以 `docs/roadmap.md` 为准，兼容差异以 `docs/differences.md` 为准，测试命令和样例流程以 `docs/testing.md` 为准。
 
 ## 文档与实现
 

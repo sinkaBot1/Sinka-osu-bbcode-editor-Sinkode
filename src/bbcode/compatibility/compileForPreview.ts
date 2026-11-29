@@ -56,7 +56,7 @@ interface MatchedPair {
 // 上游保存阶段按标签类型各自成对：结束标签只与最近的同名开始标签配对，
 // 中间仍未闭合的其他标签继续留在栈上等待自己的结束标签。
 // 因此交叉嵌套会得到相互交叠的配对，输出阶段按原文顺序写出开始/结束标记，
-// 交叠结构由浏览器容错解析（见 docs/compatibility.md 第 5 节第 16 条）。
+// 交叠结构由浏览器容错解析（对应 tests/unit/bbcode-domain.test.ts 的交叉嵌套用例）。
 function matchTagPairs(tags: readonly TagOccurrence[]): {
   pairs: MatchedPair[]
   crossed: boolean
@@ -172,7 +172,7 @@ function renderText(
 }
 
 // 块级标签贴边换行的吸收规则。规则本身是锁定基准的可观察行为事实，
-// 记录在 docs/compatibility.md 的块级标签换行规则中，这里只按自己的区间模型实现。
+// 由 tests/fixtures/osu-web/ 的 edge 样例锁定，这里只按自己的区间模型实现。
 type BoundaryTrim = 'none' | 'newline' | 'newlines' | 'whitespace'
 
 interface BoundaryPolicy {
@@ -272,7 +272,7 @@ function youtubeId(value: string): string | undefined {
 
 // 锁定基准的显示阶段先输出带原生控件的 <audio>，随后由站点脚本把它替换成统一的页面
 // 播放器：40px 高、最宽 520px 的行内播放条（播放键 + 进度条 + 时间）。这里直接输出
-// 替换后的终态结构，播放状态由预览容器接管（见 docs/compatibility.md 第 5.3 节）。
+// 替换后的终态结构，播放状态由预览容器接管（见 docs/differences.md 的 D-18）。
 function renderAudioPlayer(url: string): string {
   return [
     '<div class="bbcode-audio">',
@@ -504,7 +504,7 @@ function renderImagemap(
     .map(([, x, y, width, height, target, title]) => {
       const style = `left:${x}%;top:${y}%;width:${width}%;height:${height}%`
       // 热区说明文字用 aria-label 承载：浏览器不再弹出原生提示框，
-      // 悬停气泡由预览容器读取该属性自行渲染（见 docs/compatibility.md 的 D-17）。
+      // 悬停气泡由预览容器读取该属性自行渲染（见 docs/differences.md 的 D-17）。
       const label = title ? ` aria-label="${escapeHtml(title)}"` : ''
       if (target === '#')
         return `<span class="preview-imagemap-region"${label} style="${style}"></span>`
