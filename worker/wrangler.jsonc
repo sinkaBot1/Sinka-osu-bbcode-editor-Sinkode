@@ -9,7 +9,7 @@
   "vars": {
     // OAuth 应用 ID 可公开；client_secret 只能通过 Cloudflare Secret 或本地 .dev.vars 提供
     "OSU_CLIENT_ID": "75825",
-    "ALLOWED_ORIGINS": "https://sinkodeosu.site,https://www.sinkodeosu.site,https://osusinkode.top,https://www.osusinkode.top,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:4174,http://127.0.0.1:4174",
+    "ALLOWED_ORIGINS": "https://sinkodeosu.site,https://www.sinkodeosu.site,https://osusinkode.top,https://www.osusinkode.top,http://localhost:15173,http://127.0.0.1:15173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:4174,http://127.0.0.1:4174",
     "RATE_LIMIT_PER_MINUTE": "20",
     "GLOBAL_LIMIT_PER_MINUTE": "50",
   },

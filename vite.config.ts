@@ -8,6 +8,12 @@ import vue from '@vitejs/plugin-vue'
 export default defineConfig({
   base: '/',
   plugins: [vue()],
+  // 开发端口固定在本机动态端口段（1024–15000）与 Windows 默认动态端口段（49152–65535）之外，
+  // 避免被 WinNAT 预留后绑定失败；strictPort 让地址保持不变，才能对上 Worker 的跨域白名单。
+  server: {
+    port: 15173,
+    strictPort: true,
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

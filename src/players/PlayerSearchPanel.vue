@@ -625,14 +625,14 @@ function errorText(error: unknown, context: 'search' | 'profile') {
       ? `请求太频繁，请在 ${error.retryAfter} 秒后重试。`
       : '请求太频繁，请稍后重试。'
   }
-  if (error.code === 'invalid_input') return '输入不符合接口要求，请检查后重试。'
-  if (error.code === 'upstream_timeout') return '请求超时，请稍后重试。'
-  if (error.code === 'upstream_unavailable') return 'Worker 或 osu! 服务暂时不可用，请稍后重试。'
-  if (error.code === 'network_error') return '无法连接 Worker，请检查网络后重试。'
-  if (error.code === 'invalid_response') return 'Worker 返回了无法识别的数据，请稍后重试。'
-  if (error.code === 'invalid_config') return 'Worker 地址配置无效，请检查本地配置。'
-  if (error.code === 'origin_not_allowed') return '当前站点来源未被 Worker 允许。'
-  if (error.code === 'server_misconfigured') return 'Worker 尚未配置 osu! 凭据。'
+  if (error.code === 'invalid_input') return '输入不符合接口要求，请检查后重试'
+  if (error.code === 'upstream_timeout') return '请求超时，请稍后重试'
+  if (error.code === 'upstream_unavailable') return 'Sinkode fetch或 osu! 服务暂时不可用，请稍后重试'
+  if (error.code === 'network_error') return '无法连接 Sinkode fetch，请检查网络后重试'
+  if (error.code === 'invalid_response') return 'Sinkode fetch返回了无法识别的数据，请稍后重试'
+  if (error.code === 'invalid_config') return 'Sinkode fetch 地址配置无效，请检查本地配置'
+  if (error.code === 'origin_not_allowed') return '非法访问'
+  if (error.code === 'server_misconfigured') return 'Sinkode fetch 尚未配置 osu! 凭据'
   return '请求失败，请稍后重试。'
 }
 </script>

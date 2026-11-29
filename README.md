@@ -82,7 +82,7 @@
 3. **进入项目目录**：`cd Sinka-osu-bbcode-editor-Sinkode`
 4. **确认 Node 版本**：`node --version` 应输出 `v22` 或更高；若报“不是内部或外部命令”，说明第 1 步没装好或需要重开命令行窗口。
 5. **安装依赖**（第一次需要联网，之后可离线）：`npm ci`
-6. **启动开发服务器**：`npm run dev`，然后在浏览器打开终端里打印的地址（默认 <http://localhost:5173/>）。
+6. **启动开发服务器**：`npm run dev`，然后在浏览器打开终端里打印的地址（默认 <http://localhost:15173/>，端口固定，原因见[遇到问题](#遇到问题)）。
 7. 看到编辑器界面即成功。按 `Ctrl + C` 结束开发服务器。
 8. **（可选，只有要跑端到端测试时才需要）安装测试浏览器**：`npx playwright install --with-deps chromium`。这一步会下载约数百 MB 的浏览器，Linux 上不要省略 `--with-deps`；只做编辑和预览时不需要它。
 
@@ -175,7 +175,7 @@ logo/                品牌素材（仅 PNG）
 | `npm ci` 报找不到锁文件或网络超时 | 确认在仓库根目录执行，并确认网络可访问 npm registry；不要改用其他包管理器，也不要跳过完整性校验 |
 | `npm run build` 在本机报 `Access is denied` 后失败 | 个别受限 Windows 会话无法删除系统临时目录里的 esbuild 临时文件；把本次进程的 `TEMP` 与 `TMP` 指向 `node_modules/.cache/build-temp` 后重试即可 |
 | `npm run test:e2e` 首次运行报缺少浏览器 | 执行 `npx playwright install --with-deps chromium`（Linux CI 上需要 `--with-deps`） |
-| 端口 5173 / 4173 / 4174 被占用 | 先关闭占用端口的进程（`Get-NetTCPConnection -LocalPort 4173` 可查 PID）。`npm run dev` 可临时改为 `npm run dev -- --port 4300`；`npm run test:e2e` 的端口写死在 `playwright.config.ts`，命令行参数改不了，需要改该文件里四处 4173 并同步 `docs/testing.md` 的说明 |
+| `npm run dev` 启动失败并报 `EACCES: permission denied` | 可能是操作系统的端口预留导致：Hyper-V / WSL / Docker etc.  WinNAT 会从动态端口段里挖走整块，任何程序都无法绑定。开发端口固定为 `15173`，正是为了落在动态端口段之外（本机为 `1024–15000`，Windows 默认为 `49152–65535`）。用 `netsh interface ipv4 show excludedportrange protocol=tcp` 查看被排除的区间；管理员 PowerShell 里依次执行 `net stop winnat`、`net start winnat` 可让它重新分配。不要用 `--port` 临时换端口：新端口不在 Worker 的跨域白名单里，玩家搜索会失败 |
 | 页面打开是空白 | 按 `F12` 打开开发者工具查看 Console 报错；先确认 `npm run dev` 仍在运行 |
 | 刷新后模板不见了 | 模板存在浏览器本地：检查是否使用了无痕窗口、是否清理过站点数据，或换过浏览器/设备 |
 | 玩家主页读取失败 | 确认 Worker 已部署且网络可达；玩家不存在、主页受限、限流或超时时按提示处理，稍后可重试 |
