@@ -1,6 +1,6 @@
 # osu-web 固定样例（tests/fixtures/osu-web/）
 
-> 基准提交与差异登记见 `docs/compatibility.md`；本文件第 6 节列出样例矩阵。
+> 基准提交与差异登记见 `docs/differences.md`；本文件第 5 节列出样例矩阵。
 > 本目录样例的**输入**为本项目独立编写（覆盖相同行为类），不复制 osu-web 自带样例文件；每个 case 通过 `metadata.json` 中的 `upstreamEvidence` 指向上游证据路径。
 
 ## 目录格式
@@ -23,7 +23,7 @@
 | `covers` | 该 case 覆盖的第一版标签（小写） |
 | `basisSha` / `basisDate` | 锁定提交与其日期 |
 | `upstreamEvidence` | `{ path, note }[]`，路径相对 osu-web 仓库根；无上游自带样例时注明并给出替代证据 |
-| `intentionalDifferences` | 差异编号（`D-XX`，登记在 `docs/compatibility.md` 的差异表），无则空数组 |
+| `intentionalDifferences` | 差异编号（`D-XX`，登记在 `docs/differences.md` 的差异表），无则空数组 |
 | `notes` | 补充说明 |
 
 完整字段规则以[测试说明 §4.2](../../../docs/testing.md#42-metadatajson)为准；本表只作速查。

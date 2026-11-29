@@ -27,7 +27,7 @@ https://example.com/map.png
 - `official.png`：参考外观。
 - `after.png`：当前实现截图。
 
-实现和验收规则见[兼容性说明](../../compatibility.md) D-17、[工作台说明](../../workbench.md)和[测试说明](../../testing.md)。像素检查见 `tests/e2e/preview.spec.ts` 与 `tests/e2e/help.spec.ts`。
+实现和验收规则见[兼容差异与基准](../../differences.md) D-17、[工作台说明](../../workbench.md)和[测试说明](../../testing.md)。像素检查见 `tests/e2e/preview.spec.ts` 与 `tests/e2e/help.spec.ts`。
 
 ## 复核输入
 

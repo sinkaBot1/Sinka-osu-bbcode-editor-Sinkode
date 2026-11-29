@@ -837,7 +837,6 @@ function errorText(error: unknown, context: 'search' | 'profile') {
         <div v-if="profileStatus === 'loading'" class="player-search-state" role="status">
           <span class="player-search-state-mark" aria-hidden="true"></span>
           <p class="player-search-state-title">正在读取主页原文…</p>
-          <p class="player-search-state-text">原文由 Worker 从 osu! API 读取，不会在本地改动。</p>
         </div>
 
         <div
