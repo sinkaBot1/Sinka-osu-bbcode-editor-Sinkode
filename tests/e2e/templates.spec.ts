@@ -262,12 +262,33 @@ test.describe('模板、保存与复制', () => {
       await page.locator('.workspace').evaluate((element) => getComputedStyle(element).transition),
     ).toContain('cubic-bezier')
 
+    // 收起后面板随 v-if 卸载，leave 类只存在一个 --dur-3；直接读计算样式会和动画结束赛跑，
+    // 整套用例并行时尤其明显。改为先在页面里挂 MutationObserver，等 leave 类出现的那一刻
+    // 读同一次过渡的计算样式，断言仍然针对模板栏收起的真实过渡。
+    const panelLeaveTransition = page.evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          const observer = new MutationObserver(() => {
+            const panel = document.querySelector('.template-sidebar-panel')
+            if (panel?.classList.contains('template-sidebar-panel-leave-active')) {
+              observer.disconnect()
+              resolve(getComputedStyle(panel).transition)
+            }
+          })
+          observer.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['class'],
+          })
+          window.setTimeout(() => {
+            observer.disconnect()
+            resolve('')
+          }, 2000)
+        }),
+    )
     await toggle.click()
-    expect(
-      await page
-        .locator('.template-sidebar-panel')
-        .evaluate((element) => getComputedStyle(element).transition),
-    ).toContain('margin-right')
+    expect(await panelLeaveTransition).toContain('margin-right')
     await expect(sidebar).toHaveClass(/is-collapsed/)
     await expect(page.getByTitle('新建模板')).toHaveCount(0)
     await expect(page.getByTitle('打开模板栏')).toBeVisible()
